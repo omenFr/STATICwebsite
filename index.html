@@ -1747,15 +1747,24 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
 .wr-wiki-content a{color:#0645ad;text-decoration:none;cursor:pointer}
 .wr-wiki-content a:visited{color:#0b0080}
 .wr-wiki-content a:hover{text-decoration:underline}
-.wr-wiki-content p{margin:.5em 0 1em}
-.wr-wiki-content h2,.wr-wiki-content h3,.wr-wiki-content h4{font-family:Georgia,serif;font-weight:400;color:#202122;border-bottom:1px solid #a2a9b1;padding-bottom:4px;margin:1.2em 0 .45em}
+.wr-wiki-content a[aria-disabled="true"],.wr-wiki-content .wr-inert-link{color:inherit!important;text-decoration:none!important;cursor:default!important}
+.wr-wiki-content p{margin:.55em 0 1em}
+.wr-wiki-content h2,.wr-wiki-content h3,.wr-wiki-content h4{font-family:Georgia,serif;font-weight:400;color:#202122;border-bottom:1px solid #a2a9b1;padding-bottom:4px;margin:1.2em 0 .45em;line-height:1.25}
 .wr-wiki-content h2{font-size:1.55rem}.wr-wiki-content h3{font-size:1.25rem}.wr-wiki-content h4{font-size:1.08rem}
 .wr-wiki-content ul,.wr-wiki-content ol{padding-left:2em}
-.wr-wiki-content table{border-collapse:collapse;max-width:100%;margin:1em 0;font-size:.92em}
-.wr-wiki-content th,.wr-wiki-content td{border:1px solid #a2a9b1;padding:5px 8px;vertical-align:top}
+.wr-table-wrap{display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin:1em 0;border:1px solid #c8ccd1;background:#fff}
+.wr-wiki-content table{border-collapse:collapse;width:max-content;min-width:100%;max-width:none;margin:0;font-size:.92em;line-height:1.45}
+.wr-wiki-content th,.wr-wiki-content td{border:1px solid #c8ccd1;padding:7px 10px;vertical-align:top}
+.wr-wiki-content th{background:#eaecf0;font-weight:700}
+.wr-wiki-content tr:nth-child(even) td{background:#f8f9fa}
 .wr-wiki-content img{max-width:100%;height:auto}
 .wr-wiki-content figure,.wr-wiki-content .thumb,.wr-wiki-content .infobox{max-width:100%}
-.wr-wiki-content .infobox{float:right;clear:right;margin:0 0 1em 1em;padding:8px;border:1px solid #a2a9b1;background:#f8f9fa;font-size:.9em}
+.wr-wiki-content .infobox{float:right;clear:right;width:auto;max-width:min(42%,360px);margin:0 0 1em 1em;padding:8px;border:1px solid #a2a9b1;background:#f8f9fa;font-size:.88em;line-height:1.4;overflow-wrap:anywhere}
+.wr-wiki-content .infobox th,.wr-wiki-content .infobox td{padding:5px 7px}
+.wr-wiki-content .infobox img{max-width:100%;height:auto}
+.wr-wiki-content .mw-parser-output{min-width:0}
+.wr-wiki-content *{max-width:100%}
+.wr-wiki-content .wr-table-wrap table{max-width:none}
 .wr-wiki-content .hatnote,.wr-wiki-content .shortdescription{color:#54595d;font-style:italic}
 .wr-wiki-content .mw-editsection,.wr-wiki-content .navbox,.wr-wiki-content .vertical-navbox,.wr-wiki-content .metadata{display:none!important}
 .wr-loading{color:#54595d;font:14px Arial,sans-serif}
@@ -1764,7 +1773,18 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
 .wr-result{text-align:center;padding:38px 16px}
 .wr-result h2{font:800 clamp(1.7rem,5vw,3rem) "Orbitron",sans-serif;color:var(--acc);margin:0 0 12px}
 .wr-muted{color:var(--mute);font-size:.9rem}
-@media(max-width:760px){.wr-shell,.wr-game{grid-template-columns:1fr}.wr-dests{grid-template-columns:1fr}.wr-side{order:2}}
+@media(max-width:760px){
+  .wr-shell,.wr-game{grid-template-columns:1fr}
+  .wr-dests{grid-template-columns:1fr}
+  .wr-side{order:2}
+  .wr-wiki-content .infobox{float:none;clear:both;width:100%;max-width:100%;margin:0 0 1em}
+  .wr-table-wrap{margin:.8em 0}
+  .wr-article{padding:14px!important}
+}
+@media(max-width:420px){
+  .wr-wiki-content{font-size:14px}
+  .wr-wiki-content th,.wr-wiki-content td{padding:5px 7px}
+}
 
 </style>
 </head>
@@ -4273,12 +4293,36 @@ function wikiOpenArticle(title,reset){
     var heading=document.createElement("h2");heading.textContent=data.parse.displaytitle?data.parse.displaytitle.replace(/<[^>]*>/g,""):data.parse.title||title;
     panel.innerHTML="";panel.appendChild(heading);
     var content=document.createElement("div");content.className="wr-wiki-content";content.innerHTML=wikiSanitizeArticle(data.parse.text);panel.appendChild(content);
-    content.querySelectorAll("a[href]").forEach(function(a){
-      var href=a.getAttribute("href"),article=wikiArticleTitleFromHref(href);
-      if(article&&!/^(Special|Talk|Wikipedia|Help|File|Category|Template|Portal|Draft|MediaWiki):/i.test(article)){
-        a.addEventListener("click",function(ev){ev.preventDefault();wikiOpenArticle(article,false)});
-      }else if(href&&href.charAt(0)!=="#"){
-        a.target="_blank";a.rel="noopener noreferrer";
+    content.querySelectorAll("a").forEach(function(a){
+      var href=a.getAttribute("href")||"",article=wikiArticleTitleFromHref(href);
+      // Wiki Race is a closed article-navigation game: never allow an article link
+      // to send the player to another site, a special namespace, or a file page.
+      if(article && !/^(Special|Talk|Wikipedia|Help|File|Category|Template|Portal|Draft|MediaWiki|User|User talk):/i.test(article)){
+        a.removeAttribute("target");
+        a.removeAttribute("rel");
+        a.setAttribute("href","#");
+        a.setAttribute("role","link");
+        a.addEventListener("click",function(ev){
+          ev.preventDefault();
+          ev.stopPropagation();
+          wikiOpenArticle(article,false);
+        });
+      }else{
+        a.removeAttribute("href");
+        a.removeAttribute("target");
+        a.removeAttribute("rel");
+        a.classList.add("wr-inert-link");
+        a.setAttribute("aria-disabled","true");
+        a.removeAttribute("tabindex");
+      }
+    });
+    // Keep Wikipedia's dense tables readable without letting them stretch the game panel.
+    content.querySelectorAll("table").forEach(function(table){
+      if(table.parentElement && !table.parentElement.classList.contains("wr-table-wrap")){
+        var wrap=document.createElement("div");
+        wrap.className="wr-table-wrap";
+        table.parentNode.insertBefore(wrap,table);
+        wrap.appendChild(table);
       }
     });
     if(title.toLowerCase().replace(/_/g," ")===wikiRoom.end.toLowerCase().replace(/_/g," ")){
