@@ -1740,12 +1740,25 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
 .wr-verify.valid{color:#23864a}.wr-verify.invalid{color:#c34a4a}
 .wr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .wr-game{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}
-.wr-article{min-height:320px}
-.wr-article h2{margin:0 0 6px;font-size:1.55rem}
-.wr-article .wr-desc{color:var(--mute);margin:0 0 12px}
-.wr-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:7px;margin-top:14px}
-.wr-link{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 10px;text-align:left;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
-.wr-link:hover{border-color:var(--acc);color:var(--acc)}
+ .wr-article{min-height:520px;background:#fff!important;color:#202122!important;border:1px solid #a7a9ac!important;border-radius:2px!important;padding:clamp(16px,3vw,30px)!important;box-shadow:none!important;overflow-wrap:anywhere}
+.wr-article h2{margin:0 0 14px;font:400 clamp(1.7rem,3vw,2.1rem) Georgia,serif;color:#202122;border-bottom:1px solid #a2a9b1;padding-bottom:8px}
+.wr-article .wr-desc{color:#54595d;margin:0 0 16px;font:italic .92rem Arial,sans-serif}
+.wr-wiki-content{font:15px/1.65 Arial,Helvetica,sans-serif;color:#202122}
+.wr-wiki-content a{color:#0645ad;text-decoration:none;cursor:pointer}
+.wr-wiki-content a:visited{color:#0b0080}
+.wr-wiki-content a:hover{text-decoration:underline}
+.wr-wiki-content p{margin:.5em 0 1em}
+.wr-wiki-content h2,.wr-wiki-content h3,.wr-wiki-content h4{font-family:Georgia,serif;font-weight:400;color:#202122;border-bottom:1px solid #a2a9b1;padding-bottom:4px;margin:1.2em 0 .45em}
+.wr-wiki-content h2{font-size:1.55rem}.wr-wiki-content h3{font-size:1.25rem}.wr-wiki-content h4{font-size:1.08rem}
+.wr-wiki-content ul,.wr-wiki-content ol{padding-left:2em}
+.wr-wiki-content table{border-collapse:collapse;max-width:100%;margin:1em 0;font-size:.92em}
+.wr-wiki-content th,.wr-wiki-content td{border:1px solid #a2a9b1;padding:5px 8px;vertical-align:top}
+.wr-wiki-content img{max-width:100%;height:auto}
+.wr-wiki-content figure,.wr-wiki-content .thumb,.wr-wiki-content .infobox{max-width:100%}
+.wr-wiki-content .infobox{float:right;clear:right;margin:0 0 1em 1em;padding:8px;border:1px solid #a2a9b1;background:#f8f9fa;font-size:.9em}
+.wr-wiki-content .hatnote,.wr-wiki-content .shortdescription{color:#54595d;font-style:italic}
+.wr-wiki-content .mw-editsection,.wr-wiki-content .navbox,.wr-wiki-content .vertical-navbox,.wr-wiki-content .metadata{display:none!important}
+.wr-loading{color:#54595d;font:14px Arial,sans-serif}
 .wr-path{display:flex;gap:6px;flex-wrap:wrap;color:var(--mute);font-size:.82rem;margin:10px 0}
 .wr-path span{color:var(--acc)}
 .wr-result{text-align:center;padding:38px 16px}
@@ -4214,43 +4227,66 @@ function wikiDrawRoom(){
 }
 function wikiDrawRace(){
   var box=$("wr-play");if(!box)return;
-  if(!box.querySelector(".wr-game"))box.innerHTML='<div class="wr-game"><div class="wr-panel wr-article" id="wr-article"><p class="wr-muted">Loading article…</p></div><aside class="wr-panel wr-side"><h3>YOUR ROUTE</h3><p class="wr-muted" id="wr-target"></p><div class="wr-path" id="wr-trail"></div><p class="wr-muted">Click links in the article to navigate. First to the destination wins.</p><div class="wr-stat" id="wr-elapsed"></div></aside></div>';
+  if(!box.querySelector(".wr-game"))box.innerHTML='<div class="wr-game"><div class="wr-panel wr-article" id="wr-article"><p class="wr-loading">Loading Wikipedia article…</p></div><aside class="wr-panel wr-side"><h3>YOUR RACE</h3><p class="wr-muted" id="wr-target"></p><div class="wr-path" id="wr-trail"></div><p class="wr-muted">Follow the blue links in the article to reach the destination. Each article opens here without leaving the game.</p><div class="wr-stat" id="wr-elapsed"></div></aside></div>';
   $("wr-target").textContent="DESTINATION: "+wikiRoom.end;
   $("wr-trail").textContent=wikiTrail.join(" → ");
   if(!wikiCurrent)wikiOpenArticle(wikiRoom.start,true);
 }
+function wikiArticleTitleFromHref(href){
+  if(!href)return "";
+  try{
+    if(href.indexOf("./")===0)return decodeURIComponent(href.slice(2).split(/[?#]/)[0]).replace(/_/g," ");
+    var u=new URL(href,"https://en.wikipedia.org");
+    if(u.hostname!=="en.wikipedia.org")return "";
+    var path=u.pathname;
+    if(path.indexOf("/wiki/")===0)return decodeURIComponent(path.slice(6)).replace(/_/g," ");
+  }catch(e){}
+  return "";
+}
+function wikiSanitizeArticle(html){
+  var doc=new DOMParser().parseFromString(html||"","text/html");
+  doc.querySelectorAll("script,style,iframe,object,embed,form,input,button,textarea,select,link,meta,noscript,.mw-editsection,.navbox,.vertical-navbox,.metadata,.reflist,.references,.mw-references-wrap,.printfooter,.catlinks,.portal,.sistersitebox").forEach(function(n){n.remove()});
+  var allowed={P:1,DIV:1,SPAN:1,H2:1,H3:1,H4:1,H5:1,UL:1,OL:1,LI:1,DL:1,DT:1,DD:1,A:1,B:1,STRONG:1,I:1,EM:1,SMALL:1,SUP:1,SUB:1,BR:1,HR:1,BLOCKQUOTE:1,PRE:1,CODE:1,TABLE:1,THEAD:1,TBODY:1,TFOOT:1,TR:1,TH:1,TD:1,CAPTION:1,FIGURE:1,FIGCAPTION:1,IMG:1};
+  Array.from(doc.body.querySelectorAll("*")).reverse().forEach(function(el){
+    if(!allowed[el.tagName]){el.replaceWith.apply(el,Array.from(el.childNodes));return}
+    Array.from(el.attributes).forEach(function(a){var n=a.name.toLowerCase(),v=a.value;
+      if(el.tagName==="A"&&n==="href"){el.setAttribute("href",v)}
+      else if(el.tagName==="IMG"&&(n==="src"||n==="alt"||n==="width"||n==="height")){if(n==="src"){if(v.indexOf("//")===0)v="https:"+v;if(v.indexOf("https://upload.wikimedia.org/")!==0){el.removeAttribute("src");return}}el.setAttribute(n,v)}
+      else if(n==="class"){el.setAttribute("class",v.split(/\s+/).filter(function(c){return /^(infobox|thumb|thumbinner|thumbcaption|hatnote|shortdescription|mw-parser-output|wikitable|gallery|floatright|floatleft|center|right|left|nowrap|plainlist)$/.test(c)}).join(" "))}
+      else if(n==="colspan"||n==="rowspan"||n==="scope"||n==="title"||n==="lang"||n==="dir"){el.setAttribute(n,v)}
+      else el.removeAttribute(n);
+    });
+  });
+  return doc.body.innerHTML;
+}
 function wikiOpenArticle(title,reset){
   if(!wikiRoom||wikiRoom.status!=="playing")return;
-  wikiCurrent=title;if(reset)wikiTrail=[title];else wikiTrail.push(title);
+  title=(title||"").trim();if(!title)return;
+  wikiCurrent=title;if(reset)wikiTrail=[title];else if(wikiTrail[wikiTrail.length-1]!==title)wikiTrail.push(title);
   var panel=$("wr-article");if(!panel)return;
-  panel.innerHTML='<p class="wr-muted">Loading '+title+'…</p>';
+  panel.innerHTML='<p class="wr-loading">Loading '+wikiEscape(title)+'…</p>';
   $("wr-trail").textContent=wikiTrail.join(" → ");
-  var summaryUrl="https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(title.replace(/ /g,"_"));
-  Promise.all([
-    fetch(summaryUrl).then(function(r){if(!r.ok)throw Error("Article not found.");return r.json()}),
-    fetch("https://en.wikipedia.org/w/api.php?action=query&prop=links&plnamespace=0&pllimit=60&format=json&origin=*&titles="+encodeURIComponent(title)).then(function(r){if(!r.ok)throw Error("Could not load article links.");return r.json()})
-  ]).then(function(res){
+  var api="https://en.wikipedia.org/w/api.php?action=parse&prop=text|displaytitle&page="+encodeURIComponent(title)+"&format=json&formatversion=2&origin=*";
+  fetch(api).then(function(r){if(!r.ok)throw Error("Wikipedia could not load this article.");return r.json()}).then(function(data){
     if(wikiCurrent!==title||!$("wr-article"))return;
-    var d=res[0],pages=res[1].query.pages,pg=pages[Object.keys(pages)[0]],links=(pg&&pg.links)||[];
-    panel.innerHTML="";
-    var heading=document.createElement("h2");heading.textContent=d.title||title;panel.appendChild(heading);
-    var desc=document.createElement("p");desc.className="wr-desc";desc.textContent=d.description||"Wikipedia article";panel.appendChild(desc);
-    var extract=document.createElement("p");extract.textContent=d.extract||"No summary is available for this article.";panel.appendChild(extract);
-    var open=document.createElement("a");open.href=d.content_urls&&d.content_urls.desktop?d.content_urls.desktop.page:"https://en.wikipedia.org/wiki/"+encodeURIComponent(title.replace(/ /g,"_"));open.target="_blank";open.rel="noopener noreferrer";open.className="note";open.textContent="Open full article on Wikipedia ↗";panel.appendChild(open);
-    var sub=document.createElement("h3");sub.textContent="ARTICLE LINKS";sub.style.marginTop="22px";panel.appendChild(sub);
-    var grid=document.createElement("div");grid.className="wr-links";
-    links.forEach(function(link){
-      var b=document.createElement("button");b.type="button";b.className="wr-link";b.textContent=link.title;
-      b.onclick=function(){wikiOpenArticle(link.title,false)};
-      grid.appendChild(b);
+    if(data.error||!data.parse||!data.parse.text)throw Error("That Wikipedia article could not be found.");
+    var heading=document.createElement("h2");heading.textContent=data.parse.displaytitle?data.parse.displaytitle.replace(/<[^>]*>/g,""):data.parse.title||title;
+    panel.innerHTML="";panel.appendChild(heading);
+    var content=document.createElement("div");content.className="wr-wiki-content";content.innerHTML=wikiSanitizeArticle(data.parse.text);panel.appendChild(content);
+    content.querySelectorAll("a[href]").forEach(function(a){
+      var href=a.getAttribute("href"),article=wikiArticleTitleFromHref(href);
+      if(article&&!/^(Special|Talk|Wikipedia|Help|File|Category|Template|Portal|Draft|MediaWiki):/i.test(article)){
+        a.addEventListener("click",function(ev){ev.preventDefault();wikiOpenArticle(article,false)});
+      }else if(href&&href.charAt(0)!=="#"){
+        a.target="_blank";a.rel="noopener noreferrer";
+      }
     });
-    if(!links.length){var empty=document.createElement("p");empty.className="wr-muted";empty.textContent="No links found on this article.";grid.appendChild(empty)}
-    panel.appendChild(grid);
-    if(title.toLowerCase()===wikiRoom.end.toLowerCase()){
-      wikiAction("finish",{article:title}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true);wikiRefresh()});
+    if(title.toLowerCase().replace(/_/g," ")===wikiRoom.end.toLowerCase().replace(/_/g," ")){
+      wikiAction("finish",{article:data.parse.title||title}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true);wikiRefresh()});
     }
-  }).catch(function(e){if($("wr-article"))$("wr-article").textContent=e.message+" Try another link."});
+  }).catch(function(e){if($("wr-article"))$("wr-article").textContent=e.message+" Use a link in the article to continue."});
 }
+function wikiEscape(v){return String(v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function wikiDrawResult(){
   var box=$("wr-play");if(!box)return;
   var winner=wikiRoom.players.filter(function(p){return p.key===wikiRoom.winner})[0];
