@@ -4293,11 +4293,11 @@ function wikiRandom(){
     .then(function(r){if(!r.ok)throw Error("Wikipedia is unavailable.");return r.json()})
     .then(function(d){var p=d.query&&d.query.random&&d.query.random[0];if(!p)throw Error("No article returned.");return p.title});
 }
-function wikiRandomInto(id){var b=$(id);if(b)b.disabled=true;wikiRandom().then(function(t){var target=id==="wr-rstart"?"wr-start":"wr-end";$(target).value=t;wikiSetVerified(target,t);wikiCloseSuggestions(target)}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){if(b)b.disabled=false})}
+function wikiRandomInto(id){var b=$(id);if(b)b.disabled=true;wikiRandom().then(function(t){var target=id==="wr-rstart"?"wr-start":"wr-end";$(target).value=t;wikiSetVerified(target,t);wikiCloseSuggestions(target);$(target).dispatchEvent(new Event("input",{bubbles:true}))}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){if(b)b.disabled=false})}
 var wikiSuggestTimers={};
 function wikiSearchArticles(q){return fetch("https://en.wikipedia.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=8&srsearch="+encodeURIComponent(q)+"&format=json&origin=*").then(function(r){if(!r.ok)throw Error("Wikipedia search failed.");return r.json()}).then(function(d){return (d.query&&d.query.search||[]).map(function(x){return {title:x.title,snippet:(x.snippet||"").replace(/<[^>]*>/g,"")}})})}
 function wikiCloseSuggestions(id){var box=$(id+"-suggestions"),inp=$(id);if(box){box.classList.remove("open");box.innerHTML=""}if(inp)inp.setAttribute("aria-expanded","false")}
-function wikiShowSuggestions(id,items){var box=$(id+"-suggestions"),inp=$(id);if(!box||!inp)return;box.innerHTML="";if(!items.length){var empty=document.createElement("div");empty.className="wr-suggestion";empty.textContent="No matching Wikipedia articles";box.appendChild(empty)}else items.forEach(function(item){var b=document.createElement("button");b.type="button";b.className="wr-suggestion";b.setAttribute("role","option");var title=document.createElement("span");title.textContent=item.title;b.appendChild(title);if(item.snippet){var sm=document.createElement("small");sm.textContent=item.snippet;b.appendChild(sm)}b.onmousedown=function(e){e.preventDefault();inp.value=item.title;wikiSetVerified(id,item.title);wikiCloseSuggestions(id)};box.appendChild(b)});box.classList.add("open");inp.setAttribute("aria-expanded","true")}
+function wikiShowSuggestions(id,items){var box=$(id+"-suggestions"),inp=$(id);if(!box||!inp)return;box.innerHTML="";if(!items.length){var empty=document.createElement("div");empty.className="wr-suggestion";empty.textContent="No matching Wikipedia articles";box.appendChild(empty)}else items.forEach(function(item){var b=document.createElement("button");b.type="button";b.className="wr-suggestion";b.setAttribute("role","option");var title=document.createElement("span");title.textContent=item.title;b.appendChild(title);if(item.snippet){var sm=document.createElement("small");sm.textContent=item.snippet;b.appendChild(sm)}b.onmousedown=function(e){e.preventDefault();inp.value=item.title;wikiSetVerified(id,item.title);wikiCloseSuggestions(id);inp.dispatchEvent(new Event("input",{bubbles:true}))};box.appendChild(b)});box.classList.add("open");inp.setAttribute("aria-expanded","true")}
 function wikiSetVerified(id,title){var n=$(id+"-verify");if(n){n.textContent="✓ Wikipedia article found";n.className="wr-verify valid"}var inp=$(id);if(inp)inp.dataset.wikiVerified=title}
 function wikiVerifyArticle(id){var inp=$(id),v=(inp&&inp.value||"").trim(),n=$(id+"-verify");if(!v)return Promise.resolve(false);return fetch("https://en.wikipedia.org/w/api.php?action=query&titles="+encodeURIComponent(v)+"&redirects=1&format=json&origin=*").then(function(r){if(!r.ok)throw Error("Wikipedia verification failed.");return r.json()}).then(function(d){var pages=d.query&&d.query.pages||{},keys=Object.keys(pages),page=keys.length?pages[keys[0]]:null;if(!page||page.missing!==undefined){if(n){n.textContent="No existing Wikipedia article found. Choose a result from the dropdown.";n.className="wr-verify invalid"}return false}inp.value=page.title;wikiSetVerified(id,page.title);return true}).catch(function(){if(n){n.textContent="Could not verify with Wikipedia. Try again.";n.className="wr-verify invalid"}return false})}
 function wikiBindAutocomplete(id){var inp=$(id);if(!inp)return;inp.addEventListener("input",function(){delete inp.dataset.wikiVerified;var n=$(id+"-verify");if(n){n.textContent="Searching Wikipedia…";n.className="wr-verify"}clearTimeout(wikiSuggestTimers[id]);var q=inp.value.trim();if(q.length<2){wikiCloseSuggestions(id);if(n)n.textContent="Type at least 2 characters to search.";return}wikiSuggestTimers[id]=setTimeout(function(){wikiSearchArticles(q).then(function(items){if(inp.value.trim()===q)wikiShowSuggestions(id,items)}).catch(function(){if(n){n.textContent="Wikipedia search unavailable.";n.className="wr-verify invalid"}})},250)});inp.addEventListener("focus",function(){if(inp.value.trim().length>=2)inp.dispatchEvent(new Event("input"))});inp.addEventListener("blur",function(){setTimeout(function(){wikiCloseSuggestions(id)},160)})}
@@ -4307,6 +4307,27 @@ function wikiIsMe(p){return account.user&&p.key===(account.user.name+"#"+account
 function wikiAction(action,extra){
   if(!wikiCode)return Promise.reject(Error("No room selected."));
   return wikiApi("action",{method:"POST",body:Object.assign({code:wikiCode,action:action},extra||{})});
+}
+// Wiki Race destination edits are saved automatically and mirrored to the whole room.
+var wikiConfigTimers={start:null,end:null},wikiConfigQueue=Promise.resolve(),wikiConfigPending=0;
+function wikiQueueConfig(field,value,immediate){
+  if(!wikiCode||!wikiIsHost()||!wikiRoom||wikiRoom.status!=="lobby")return Promise.resolve();
+  clearTimeout(wikiConfigTimers[field]);
+  var status=$("wr-sync-status");if(status)status.textContent="Syncing destinations…";
+  wikiConfigPending++;
+  var send=function(){
+    wikiConfigQueue=wikiConfigQueue.catch(function(){}).then(function(){return wikiAction("config",{[field]:value})}).then(function(){
+      if(status&&wikiConfigPending<=1)status.textContent="Destinations synced for everyone.";
+      return wikiRefresh();
+    }).catch(function(e){if(status)status.textContent="Sync error: "+(e.message||"try again");throw e}).finally(function(){wikiConfigPending=Math.max(0,wikiConfigPending-1)});
+    return wikiConfigQueue;
+  };
+  if(immediate)return send();
+  return new Promise(function(resolve,reject){wikiConfigTimers[field]=setTimeout(function(){send().then(resolve,reject)},300)});
+}
+function wikiFlushConfig(){
+  ["start","end"].forEach(function(field){if(wikiConfigTimers[field]){clearTimeout(wikiConfigTimers[field]);wikiConfigTimers[field]=null;var inp=$("wr-"+field);if(inp)wikiQueueConfig(field,inp.value.trim(),true)}});
+  return wikiConfigQueue;
 }
 var wikiLbScope="global",wikiLbSeq=0;
 function wikiDrawLeaderboard(){
@@ -4385,7 +4406,7 @@ function wikiRenderRoom(){
   var r=wikiRoom,host=wikiIsHost(),root=$("wr-root");
   root.innerHTML='<div id="wr-room">'+
     '<div class="wr-panel" style="margin-bottom:14px"><div class="game-head"><div><h3>ROOM CODE</h3><div class="wr-roomcode" id="wr-code"></div><p class="wr-muted">Share this code with your friends.</p></div><div class="wr-actions"><button class="ghost sm" id="wr-copy">Copy invite code</button><button class="ghost sm" id="wr-leave">Leave room</button></div></div><p class="game-status" id="wr-note" aria-live="polite"></p></div>'+
-    '<div class="wr-shell"><div class="wr-panel"><h3>RACE SETTINGS</h3><div class="wr-dests"><div><label class="note" for="wr-start">START ARTICLE</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-start" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-start-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rstart" title="Random start">↻</button></div><p class="wr-verify" id="wr-start-verify" aria-live="polite"></p></div><div><label class="note" for="wr-end">DESTINATION</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-end" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-end-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rend" title="Random destination">↻</button></div><p class="wr-verify" id="wr-end-verify" aria-live="polite"></p></div></div><div class="wr-actions" id="wr-host-actions"><button class="go sm" id="wr-save">Save destinations</button><button class="ghost sm" id="wr-start-race">Start race</button></div><p class="wr-muted" id="wr-settings-note"></p></div>'+
+    '<div class="wr-shell"><div class="wr-panel"><h3>RACE SETTINGS</h3><div class="wr-dests"><div><label class="note" for="wr-start">START ARTICLE</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-start" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-start-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rstart" title="Random start">↻</button></div><p class="wr-verify" id="wr-start-verify" aria-live="polite"></p></div><div><label class="note" for="wr-end">DESTINATION</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-end" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-end-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rend" title="Random destination">↻</button></div><p class="wr-verify" id="wr-end-verify" aria-live="polite"></p></div></div><div class="wr-actions" id="wr-host-actions"><span class="wr-muted" id="wr-sync-status" aria-live="polite">Destinations sync automatically.</span><button class="ghost sm" id="wr-start-race">Start race</button></div><p class="wr-muted" id="wr-settings-note"></p></div>'+
     '<div class="wr-panel"><h3>PLAYERS <span id="wr-count"></span></h3><div class="wr-players" id="wr-players"></div><button class="go" id="wr-ready">Ready up</button></div></div><div id="wr-play" style="margin-top:14px"></div><div id="wr-leaderboard" class="wr-panel wr-lb"></div></div>';
   $("wr-code").textContent=r.code;
   $("wr-start").value=r.start||"";$("wr-end").value=r.end||"";if(r.start)wikiSetVerified("wr-start",r.start);if(r.end)wikiSetVerified("wr-end",r.end);
@@ -4394,12 +4415,13 @@ function wikiRenderRoom(){
   $("wr-rstart").onclick=function(){wikiRandomInto("wr-rstart")};
   $("wr-rend").onclick=function(){wikiRandomInto("wr-rend")};
   wikiBindAutocomplete("wr-start");wikiBindAutocomplete("wr-end");
-  $("wr-save").onclick=function(){var a=$("wr-start").value.trim(),b=$("wr-end").value.trim();if(!a||!b){wikiMsg("Choose both articles from the Wikipedia suggestions.",true);return}Promise.all([wikiVerifyArticle("wr-start"),wikiVerifyArticle("wr-end")]).then(function(ok){if(!ok[0]||!ok[1]){wikiMsg("Select valid Wikipedia articles from the dropdown first.",true);return}wikiAction("config",{start:$("wr-start").value,end:$("wr-end").value}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})})};
-  $("wr-start-race").onclick=function(){wikiAction("start").then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
-  $("wr-ready").onclick=function(){var latest=wikiRoom,me=latest&&latest.players.filter(wikiIsMe)[0];if(!me)return;wikiAction("ready",{ready:!me.ready}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  ["start","end"].forEach(function(field){var inp=$("wr-"+field);inp.addEventListener("input",function(){wikiQueueConfig(field,inp.value.trim(),false)});inp.addEventListener("change",function(){wikiQueueConfig(field,inp.value.trim(),true)})});
+  function wikiCheckDestinations(){return Promise.all([wikiVerifyArticle("wr-start"),wikiVerifyArticle("wr-end")]).then(function(ok){if(!ok[0]||!ok[1])throw Error("Choose two valid Wikipedia articles from the suggestions first.");["start","end"].forEach(function(f){var el=$("wr-"+f);el.dispatchEvent(new Event("input",{bubbles:true}))});return wikiFlushConfig()})}
+  $("wr-start-race").onclick=function(){wikiCheckDestinations().then(function(){return wikiAction("start")}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  $("wr-ready").onclick=function(){var latest=wikiRoom,me=latest&&latest.players.filter(wikiIsMe)[0];if(!me)return;wikiCheckDestinations().then(function(){return wikiAction("ready",{ready:!me.ready})}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
   wikiDrawRoom();
   wikiDrawLeaderboard();
-  wikiPoll=setInterval(wikiRefresh,2200);
+  wikiPoll=setInterval(wikiRefresh,1000);
 }
 function wikiDrawRoom(){
   if(!wikiRoom||!$("wr-room"))return;
@@ -4409,10 +4431,10 @@ function wikiDrawRoom(){
   // Non-hosts can mirror the saved room settings because their fields are read-only.
   if(!host){if(document.activeElement!==$("wr-start"))$("wr-start").value=r.start||"";if(document.activeElement!==$("wr-end"))$("wr-end").value=r.end||"";}
   $("wr-start").disabled=!host||r.status!=="lobby";$("wr-end").disabled=!host||r.status!=="lobby";
-  ["wr-rstart","wr-rend","wr-save","wr-start-race"].forEach(function(id){var b=$(id);if(b)b.hidden=!host||r.status!=="lobby"});
+  ["wr-rstart","wr-rend","wr-start-race"].forEach(function(id){var b=$(id);if(b)b.hidden=!host||r.status!=="lobby"});
   $("wr-ready").hidden=r.status!=="lobby";
   $("wr-ready").textContent=me&&me.ready?"Cancel ready":"Ready up";
-  $("wr-ready").disabled=!r.start||!r.end;
+  $("wr-ready").disabled=host?(!$("wr-start").value.trim()||!$("wr-end").value.trim()):(!r.start||!r.end);
   $("wr-players").innerHTML="";
   r.players.forEach(function(p){
     var row=document.createElement("div");row.className="wr-player";
@@ -4420,7 +4442,7 @@ function wikiDrawRoom(){
     var badge=document.createElement("span");badge.className="wr-pill"+(p.ready?" ready":"");badge.textContent=r.status==="lobby"?(p.ready?"READY":"NOT READY"):(r.status==="playing"?"RACING":"FINISHED");
     row.appendChild(nm);row.appendChild(badge);$("wr-players").appendChild(row);
   });
-  $("wr-settings-note").textContent=r.status==="lobby"?(host?"Set both articles, then wait for everyone to ready up.":"Waiting for the party leader to choose the articles."):"Race destinations are locked.";
+  $("wr-settings-note").textContent=r.status==="lobby"?(host?"Destinations sync automatically as you type. Everyone can ready up without a separate save.":"The party leader’s destination edits appear here automatically."):"Race destinations are locked.";
   if(r.status==="playing")wikiDrawRace();
   if(r.status==="finished")wikiDrawResult();
 }
