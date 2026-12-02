@@ -1706,10 +1706,38 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
 /* search bar: true center of the header on wide screens */
 @media(min-width:1100px){
   header .srch-btn{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%)}
-  header .srch-btn:active:not(:disabled){transform:translate(-50%,-50%) scale(.97)}
   header .acct-wrap{margin-left:auto}
   @supports(padding:env(safe-area-inset-top)){header .srch-btn{top:calc(50% + env(safe-area-inset-top,0px)/2)}}
 }
+
+/* ---------- WIKIPEDIA RACE ---------- */
+.wr-shell{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.65fr);gap:14px}
+.wr-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.wr-panel h3{margin:0 0 12px;color:var(--acc);font:700 .82rem "Orbitron",sans-serif;letter-spacing:.1em}
+.wr-roomcode{font:800 1.65rem "Orbitron",sans-serif;letter-spacing:.2em;color:var(--acc)}
+.wr-players{display:grid;gap:8px;margin:12px 0}
+.wr-player{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2,rgba(0,0,0,.12))}
+.wr-player .wr-pname{flex:1;min-width:0;font-weight:700}
+.wr-pill{font:700 .62rem "Orbitron",sans-serif;letter-spacing:.08em;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:4px 8px}
+.wr-pill.ready{color:var(--acc);border-color:var(--acc-dim)}
+.wr-dests{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wr-dest{display:flex;gap:6px;min-width:0}
+.wr-dest input{min-width:0;width:100%}
+.wr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.wr-game{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}
+.wr-article{min-height:320px}
+.wr-article h2{margin:0 0 6px;font-size:1.55rem}
+.wr-article .wr-desc{color:var(--mute);margin:0 0 12px}
+.wr-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:7px;margin-top:14px}
+.wr-link{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 10px;text-align:left;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.wr-link:hover{border-color:var(--acc);color:var(--acc)}
+.wr-path{display:flex;gap:6px;flex-wrap:wrap;color:var(--mute);font-size:.82rem;margin:10px 0}
+.wr-path span{color:var(--acc)}
+.wr-result{text-align:center;padding:38px 16px}
+.wr-result h2{font:800 clamp(1.7rem,5vw,3rem) "Orbitron",sans-serif;color:var(--acc);margin:0 0 12px}
+.wr-muted{color:var(--mute);font-size:.9rem}
+@media(max-width:760px){.wr-shell,.wr-game{grid-template-columns:1fr}.wr-dests{grid-template-columns:1fr}.wr-side{order:2}}
+
 </style>
 </head>
 <body>
@@ -1863,6 +1891,15 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
     <div class="game-head"><div><h2 class="game-title">CHESS</h2><p class="note">Rated 1v1 chess against a friend. 5 minutes each plus 2 seconds per move. Win to gain Elo, lose and you drop.</p></div></div>
     <div id="og-root-chess"></div>
   </section>
+
+  <!-- WIKIPEDIA RACE -->
+  <section id="wikirace" class="hall" hidden>
+    <div class="game-head">
+      <div><h2 class="game-title">WIKIPEDIA RACE</h2><p class="note">Start at one article. Follow Wikipedia links. Reach the destination before everyone else.</p></div>
+    </div>
+    <div id="wr-root"></div>
+  </section>
+
   <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
 <symbol id="pc-p" viewBox="0 0 100 100"><circle cx="50" cy="30" r="13"/><path d="M41 43h18c3 7 9 17 11 33H30c2-16 8-26 11-33z"/><rect x="26" y="76" width="48" height="12" rx="4"/></symbol>
 <symbol id="pc-r" viewBox="0 0 100 100"><path d="M28 16h13v10h6V16h6v10h6V16h13v26l-9 9v17l7 7v5H30v-5l7-7V51l-9-9z"/><path d="M28 42h44M37 51h26M37 68h26" fill="none"/><rect x="24" y="78" width="52" height="12" rx="4"/></symbol>
@@ -1976,7 +2013,7 @@ function applyTheme(id,save){
 var CATS=[
   {id:"home",label:"Home",icon:"⌂",items:["home"]},
   {id:"watch",label:"Watch",icon:"▶",items:["twitch","youtube"]},
-  {id:"play",label:"Play",icon:"◈",items:["mines","blocks","connect4","tictactoe","chess"]},
+  {id:"play",label:"Play",icon:"◈",items:["mines","blocks","connect4","tictactoe","chess","wikirace"]},
   {id:"links",label:"Links",icon:"↗",items:["info"]}
 ];
 var TOOLS={
@@ -1988,10 +2025,11 @@ var TOOLS={
   connect4:{label:"Connect Four",icon:"🔴",desc:"Challenge a friend to a private 1v1 match."},
   tictactoe:{label:"Tic Tac Toe",icon:"❌",desc:"A quick private 1v1 against a friend."},
   chess:{label:"Chess",icon:"♟️",desc:"Rated 1v1 chess with Elo against a friend."},
+  wikirace:{label:"Wiki Race",icon:"📚",desc:"Race your friends through Wikipedia articles. First to the destination wins."},
   info:{label:"Links",icon:"🔗",desc:"Your quick links. Add your own."}
 };
 var TAGS={twitch:"LIVE",youtube:"VIDEO",mines:"SOLO",blocks:"SOLO",connect4:"1V1",tictactoe:"1V1",chess:"1V1 · RATED",info:"LINKS"};
-var KW={twitch:"stream streamer chat live",youtube:"video watch together music",mines:"bomb puzzle leaderboard",blocks:"puzzle tetris blast leaderboard",connect4:"four in a row friend multiplayer",tictactoe:"xo noughts crosses friend multiplayer",chess:"elo rated friend multiplayer",info:"bookmarks quick links"};
+var KW={twitch:"stream streamer chat live",youtube:"video watch together music",mines:"bomb puzzle leaderboard",blocks:"puzzle tetris blast leaderboard",connect4:"four in a row friend multiplayer",tictactoe:"xo noughts crosses friend multiplayer",chess:"elo rated friend multiplayer",wikirace:"wikipedia race multiplayer room friends",info:"bookmarks quick links"};
 Object.keys(TAGS).forEach(function(k){TOOLS[k].tag=TAGS[k];TOOLS[k].kw=KW[k]});
 var pins=loadJSON("static-pins",[]),recent=loadJSON("static-recent",[]),homeState={q:"",cat:"all"};
 var catNav=$("cats"),subNav=$("subnav"),catBtns=[];
@@ -2140,7 +2178,7 @@ function show(name){
   if(name==="home")drawHome();
   if(name==="mines"||name==="blocks")drawLB(name);
   closeGameMenu();
-  if(name==="connect4"||name==="tictactoe"||name==="chess"){drawGameFriends();loadGames();restrike();if(name==="chess")loadRatings()}
+  if(name==="connect4"||name==="tictactoe"||name==="chess"){drawGameFriends();loadGames();restrike();if(name==="chess")loadRatings()} if(name==="wikirace")wikiInit()
   if(name!=="home"){recent=[name].concat(recent.filter(function(x){return x!==name})).slice(0,8);store.set("static-recent",JSON.stringify(recent))}
   store.set("static-tab",name);store.set("static-last-"+cat.id,name);
 }
@@ -3109,7 +3147,7 @@ function onAccountChange(){
 }
 document.addEventListener("visibilitychange",function(){if(!document.hidden)ping()});
 window.addEventListener("pageshow",function(e){if(e.persisted)ping()});
-window.addEventListener("pagehide",function(){
+window.addEventListener("pagehide",function(){wikiStopPoll();
   if(account.token&&navigator.sendBeacon){
     try{navigator.sendBeacon(AUTH_API+"/offline",JSON.stringify({token:account.token}))}catch(e){}
   }
@@ -4049,9 +4087,140 @@ document.addEventListener("keydown",function(e){
 });
 window.addEventListener("resize",restrike);
 
-window.addEventListener("pagehide",function(){
+window.addEventListener("pagehide",function(){wikiStopPoll();
   if(bb&&!bb.saved&&bb.score>0&&account.token){bb.saved=true;lbRecord("blocks","",bb.score,true)}
 });
+
+
+/* ================= Wikipedia Race ================= */
+var wikiRoom=null,wikiCode="",wikiCurrent="",wikiTrail=[],wikiPoll=null,wikiBusy=false;
+function wikiApi(path,opts){return api("/wiki/"+path,opts)}
+function wikiMsg(t,bad){var n=$("wr-note");if(n){n.textContent=t||"";n.classList.toggle("err",!!bad)}}
+function wikiRandom(){
+  return fetch("https://en.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=1&format=json&origin=*")
+    .then(function(r){if(!r.ok)throw Error("Wikipedia is unavailable.");return r.json()})
+    .then(function(d){var p=d.query&&d.query.random&&d.query.random[0];if(!p)throw Error("No article returned.");return p.title});
+}
+function wikiRandomInto(id){var b=$(id);if(b)b.disabled=true;wikiRandom().then(function(t){$(id==="wr-rstart"?"wr-start":"wr-end").value=t}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){if(b)b.disabled=false})}
+function wikiIsHost(){return !!(wikiRoom&&account.user&&wikiRoom.host===(account.user.name+"#"+account.user.tag).toLowerCase())}
+function wikiIsMe(p){return account.user&&p.key===(account.user.name+"#"+account.user.tag).toLowerCase()}
+function wikiAction(action,extra){
+  if(!wikiCode)return Promise.reject(Error("No room selected."));
+  return wikiApi("action",{method:"POST",body:Object.assign({code:wikiCode,action:action},extra||{})});
+}
+function wikiInit(){
+  if(!account.token){$("wr-root").innerHTML='<div class="wr-panel"><h3>ACCOUNT REQUIRED</h3><p class="note">Sign in to create a room or join your friends.</p><button class="go" type="button" id="wr-signin">Sign in</button></div>';$("wr-signin").onclick=function(){$("acct-btn").click()};return}
+  if(wikiCode){wikiRefresh();return}
+  wikiRenderHome();
+}
+function wikiRenderHome(){
+  var root=$("wr-root");root.innerHTML=
+    '<div class="wr-shell"><div class="wr-panel"><h3>CREATE A RACE</h3><p class="wr-muted">Start a new room and invite friends with its six-character code.</p><button class="go" id="wr-create" type="button">＋ Create room</button><p class="note" id="wr-note" aria-live="polite"></p></div>'+
+    '<div class="wr-panel"><h3>JOIN A ROOM</h3><div class="bar"><input id="wr-join-code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="go" id="wr-join" type="button">Join</button></div><p class="wr-muted">Ask the party leader for their room code.</p></div></div>';
+  $("wr-create").onclick=function(){
+    this.disabled=true;wikiApi("create",{method:"POST",body:{}}).then(function(d){wikiCode=d.room.code;wikiRoom=d.room;wikiRenderRoom()}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){var b=$("wr-create");if(b)b.disabled=false});
+  };
+  $("wr-join").onclick=function(){
+    var code=$("wr-join-code").value.trim().toUpperCase();if(!code){wikiMsg("Enter a room code.",true);return}
+    this.disabled=true;wikiApi("join",{method:"POST",body:{code:code}}).then(function(d){wikiCode=d.room.code;wikiRoom=d.room;wikiRenderRoom()}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){var b=$("wr-join");if(b)b.disabled=false});
+  };
+}
+function wikiRefresh(){
+  if(!wikiCode)return;
+  wikiApi("state?code="+encodeURIComponent(wikiCode)).then(function(d){
+    var old=wikiRoom&&wikiRoom.status;wikiRoom=d.room;
+    if(old!==wikiRoom.status||!$("wr-room"))wikiRenderRoom();else wikiDrawRoom();
+    if(wikiRoom.status==="playing"&&wikiCurrent==="")wikiOpenArticle(wikiRoom.start,true);
+  }).catch(function(e){if(e.status===404||e.status===403){wikiStopPoll();wikiCode="";wikiRoom=null;wikiRenderHome()}});
+}
+function wikiStopPoll(){if(wikiPoll){clearInterval(wikiPoll);wikiPoll=null}}
+function wikiRenderRoom(){
+  wikiStopPoll();
+  var r=wikiRoom,host=wikiIsHost(),root=$("wr-root");
+  root.innerHTML='<div id="wr-room">'+
+    '<div class="wr-panel" style="margin-bottom:14px"><div class="game-head"><div><h3>ROOM CODE</h3><div class="wr-roomcode" id="wr-code"></div><p class="wr-muted">Share this code with your friends.</p></div><div class="wr-actions"><button class="ghost sm" id="wr-copy">Copy invite code</button><button class="ghost sm" id="wr-leave">Leave room</button></div></div><p class="game-status" id="wr-note" aria-live="polite"></p></div>'+
+    '<div class="wr-shell"><div class="wr-panel"><h3>RACE SETTINGS</h3><div class="wr-dests"><div><label class="note" for="wr-start">START ARTICLE</label><div class="wr-dest"><input id="wr-start" placeholder="e.g. Solar System"><button class="ghost sm" id="wr-rstart" title="Random start">↻</button></div></div><div><label class="note" for="wr-end">DESTINATION</label><div class="wr-dest"><input id="wr-end" placeholder="e.g. Albert Einstein"><button class="ghost sm" id="wr-rend" title="Random destination">↻</button></div></div></div><div class="wr-actions" id="wr-host-actions"><button class="go sm" id="wr-save">Save destinations</button><button class="ghost sm" id="wr-start-race">Start race</button></div><p class="wr-muted" id="wr-settings-note"></p></div>'+
+    '<div class="wr-panel"><h3>PLAYERS <span id="wr-count"></span></h3><div class="wr-players" id="wr-players"></div><button class="go" id="wr-ready">Ready up</button></div></div><div id="wr-play" style="margin-top:14px"></div></div>';
+  $("wr-code").textContent=r.code;
+  $("wr-start").value=r.start||"";$("wr-end").value=r.end||"";
+  $("wr-copy").onclick=function(){GenCopyWiki(r.code)};
+  $("wr-leave").onclick=function(){wikiAction("leave").finally(function(){wikiStopPoll();wikiCode="";wikiRoom=null;wikiTrail=[];wikiCurrent="";wikiRenderHome()})};
+  $("wr-rstart").onclick=function(){wikiRandomInto("wr-rstart")};
+  $("wr-rend").onclick=function(){wikiRandomInto("wr-rend")};
+  $("wr-save").onclick=function(){wikiAction("config",{start:$("wr-start").value,end:$("wr-end").value}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  $("wr-start-race").onclick=function(){wikiAction("start").then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  $("wr-ready").onclick=function(){var me=r.players.filter(wikiIsMe)[0];wikiAction("ready",{ready:!me.ready}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  wikiDrawRoom();
+  wikiPoll=setInterval(wikiRefresh,2200);
+}
+function wikiDrawRoom(){
+  if(!wikiRoom||!$("wr-room"))return;
+  var r=wikiRoom,host=wikiIsHost(),me=r.players.filter(wikiIsMe)[0];
+  $("wr-code").textContent=r.code;$("wr-count").textContent="("+r.players.length+"/12)";
+  if(document.activeElement!==$("wr-start"))$("wr-start").value=r.start||"";if(document.activeElement!==$("wr-end"))$("wr-end").value=r.end||"";
+  $("wr-start").disabled=!host||r.status!=="lobby";$("wr-end").disabled=!host||r.status!=="lobby";
+  ["wr-rstart","wr-rend","wr-save","wr-start-race"].forEach(function(id){var b=$(id);if(b)b.hidden=!host||r.status!=="lobby"});
+  $("wr-ready").hidden=r.status!=="lobby";
+  $("wr-ready").textContent=me&&me.ready?"Cancel ready":"Ready up";
+  $("wr-ready").disabled=!r.start||!r.end;
+  $("wr-players").innerHTML="";
+  r.players.forEach(function(p){
+    var row=document.createElement("div");row.className="wr-player";
+    var nm=document.createElement("span");nm.className="wr-pname";nm.textContent=p.name+"#"+p.tag+(p.key===r.host?" · LEADER":"");
+    var badge=document.createElement("span");badge.className="wr-pill"+(p.ready?" ready":"");badge.textContent=r.status==="lobby"?(p.ready?"READY":"NOT READY"):(r.status==="playing"?"RACING":"FINISHED");
+    row.appendChild(nm);row.appendChild(badge);$("wr-players").appendChild(row);
+  });
+  $("wr-settings-note").textContent=r.status==="lobby"?(host?"Set both articles, then wait for everyone to ready up.":"Waiting for the party leader to choose the articles."):"Race destinations are locked.";
+  if(r.status==="playing")wikiDrawRace();
+  if(r.status==="finished")wikiDrawResult();
+}
+function wikiDrawRace(){
+  var box=$("wr-play");if(!box)return;
+  if(!box.querySelector(".wr-game"))box.innerHTML='<div class="wr-game"><div class="wr-panel wr-article" id="wr-article"><p class="wr-muted">Loading article…</p></div><aside class="wr-panel wr-side"><h3>YOUR ROUTE</h3><p class="wr-muted" id="wr-target"></p><div class="wr-path" id="wr-trail"></div><p class="wr-muted">Click links in the article to navigate. First to the destination wins.</p><div class="wr-stat" id="wr-elapsed"></div></aside></div>';
+  $("wr-target").textContent="DESTINATION: "+wikiRoom.end;
+  $("wr-trail").textContent=wikiTrail.join(" → ");
+  if(!wikiCurrent)wikiOpenArticle(wikiRoom.start,true);
+}
+function wikiOpenArticle(title,reset){
+  if(!wikiRoom||wikiRoom.status!=="playing")return;
+  wikiCurrent=title;if(reset)wikiTrail=[title];else wikiTrail.push(title);
+  var panel=$("wr-article");if(!panel)return;
+  panel.innerHTML='<p class="wr-muted">Loading '+title+'…</p>';
+  $("wr-trail").textContent=wikiTrail.join(" → ");
+  var summaryUrl="https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(title.replace(/ /g,"_"));
+  Promise.all([
+    fetch(summaryUrl).then(function(r){if(!r.ok)throw Error("Article not found.");return r.json()}),
+    fetch("https://en.wikipedia.org/w/api.php?action=query&prop=links&plnamespace=0&pllimit=60&format=json&origin=*&titles="+encodeURIComponent(title)).then(function(r){if(!r.ok)throw Error("Could not load article links.");return r.json()})
+  ]).then(function(res){
+    if(wikiCurrent!==title||!$("wr-article"))return;
+    var d=res[0],pages=res[1].query.pages,pg=pages[Object.keys(pages)[0]],links=(pg&&pg.links)||[];
+    panel.innerHTML="";
+    var heading=document.createElement("h2");heading.textContent=d.title||title;panel.appendChild(heading);
+    var desc=document.createElement("p");desc.className="wr-desc";desc.textContent=d.description||"Wikipedia article";panel.appendChild(desc);
+    var extract=document.createElement("p");extract.textContent=d.extract||"No summary is available for this article.";panel.appendChild(extract);
+    var open=document.createElement("a");open.href=d.content_urls&&d.content_urls.desktop?d.content_urls.desktop.page:"https://en.wikipedia.org/wiki/"+encodeURIComponent(title.replace(/ /g,"_"));open.target="_blank";open.rel="noopener noreferrer";open.className="note";open.textContent="Open full article on Wikipedia ↗";panel.appendChild(open);
+    var sub=document.createElement("h3");sub.textContent="ARTICLE LINKS";sub.style.marginTop="22px";panel.appendChild(sub);
+    var grid=document.createElement("div");grid.className="wr-links";
+    links.forEach(function(link){
+      var b=document.createElement("button");b.type="button";b.className="wr-link";b.textContent=link.title;
+      b.onclick=function(){wikiOpenArticle(link.title,false)};
+      grid.appendChild(b);
+    });
+    if(!links.length){var empty=document.createElement("p");empty.className="wr-muted";empty.textContent="No links found on this article.";grid.appendChild(empty)}
+    panel.appendChild(grid);
+    if(title.toLowerCase()===wikiRoom.end.toLowerCase()){
+      wikiAction("finish",{article:title}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true);wikiRefresh()});
+    }
+  }).catch(function(e){if($("wr-article"))$("wr-article").textContent=e.message+" Try another link."});
+}
+function wikiDrawResult(){
+  var box=$("wr-play");if(!box)return;
+  var winner=wikiRoom.players.filter(function(p){return p.key===wikiRoom.winner})[0];
+  var won=winner&&wikiIsMe(winner);
+  box.innerHTML='<div class="wr-panel wr-result"><h2>'+(won?'YOU WON':'RACE FINISHED')+'</h2><p>'+(won?'You reached the destination first.':(winner?winner.name+"#"+winner.tag+" reached the destination first.":"The race has ended."))+'</p><p class="wr-muted">Start: '+wikiRoom.start+' · Finish: '+wikiRoom.end+'</p><button class="go" id="wr-back">Back to lobby</button></div>';
+  $("wr-back").onclick=function(){wikiAction("leave").finally(function(){wikiStopPoll();wikiCode="";wikiRoom=null;wikiCurrent="";wikiTrail=[];wikiRenderHome()})};
+}
+function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(function(){wikiMsg("Room code copied.")}).catch(function(){wikiMsg("Room code: "+code)});else wikiMsg("Room code: "+code)}
 
 /* ================= start ================= */
 applyTheme(store.get("static-theme","red"),false);
