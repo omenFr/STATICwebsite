@@ -4149,7 +4149,7 @@ function wikiRenderRoom(){
   $("wr-rend").onclick=function(){wikiRandomInto("wr-rend")};
   $("wr-save").onclick=function(){wikiAction("config",{start:$("wr-start").value,end:$("wr-end").value}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
   $("wr-start-race").onclick=function(){wikiAction("start").then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
-  $("wr-ready").onclick=function(){var me=r.players.filter(wikiIsMe)[0];wikiAction("ready",{ready:!me.ready}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
+  $("wr-ready").onclick=function(){var latest=wikiRoom,me=latest&&latest.players.filter(wikiIsMe)[0];if(!me)return;wikiAction("ready",{ready:!me.ready}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
   wikiDrawRoom();
   wikiPoll=setInterval(wikiRefresh,2200);
 }
@@ -4157,7 +4157,9 @@ function wikiDrawRoom(){
   if(!wikiRoom||!$("wr-room"))return;
   var r=wikiRoom,host=wikiIsHost(),me=r.players.filter(wikiIsMe)[0];
   $("wr-code").textContent=r.code;$("wr-count").textContent="("+r.players.length+"/12)";
-  if(document.activeElement!==$("wr-start"))$("wr-start").value=r.start||"";if(document.activeElement!==$("wr-end"))$("wr-end").value=r.end||"";
+  // Keep the leader's local draft (including random picks) between polls.
+  // Non-hosts can mirror the saved room settings because their fields are read-only.
+  if(!host){if(document.activeElement!==$("wr-start"))$("wr-start").value=r.start||"";if(document.activeElement!==$("wr-end"))$("wr-end").value=r.end||"";}
   $("wr-start").disabled=!host||r.status!=="lobby";$("wr-end").disabled=!host||r.status!=="lobby";
   ["wr-rstart","wr-rend","wr-save","wr-start-race"].forEach(function(id){var b=$(id);if(b)b.hidden=!host||r.status!=="lobby"});
   $("wr-ready").hidden=r.status!=="lobby";
