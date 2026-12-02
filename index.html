@@ -1050,6 +1050,12 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
 .profile-edit{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 .profile-change,.profile-remove{font-size:.9rem;padding:7px 10px}
 .profile-msg{flex:1 0 100%;margin:0;min-height:0}
+.account-danger{border-top:1px solid rgba(255,90,110,.35);margin:12px 0;padding:12px 0;display:grid;gap:8px}
+.account-danger strong{color:#ff8292;font:700 .88rem "Orbitron",sans-serif;letter-spacing:.04em}
+.account-danger p{margin:0;color:var(--mute);font-size:.82rem;line-height:1.45}
+.account-danger input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:rgba(0,0,0,.25);color:var(--text);font:inherit}
+.account-delete{width:100%;justify-content:center;border-color:rgba(255,90,110,.55);color:#ff9aa7}
+.account-delete:disabled{opacity:.55;cursor:wait}
 
 .am-name{display:block;font:800 1.05rem "Orbitron",sans-serif;letter-spacing:.06em;word-break:break-all}
 .am-tag{color:var(--mute);font-weight:700}
@@ -3074,10 +3080,27 @@ function hueOf(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>
 function makeAvatar(user,el){
   var h=hueOf((user.name+"#"+user.tag).toLowerCase());
   el.className="av";el.textContent="";
-  el.style.background="hsl("+h+",70%,40%)";el.style.boxShadow="0 0 10px hsl("+h+",90%,55%)";
+  var fallback="hsl("+h+",70%,40%)";
+  el.style.background=fallback;el.style.boxShadow="0 0 10px hsl("+h+",90%,55%)";
   if(user.avatar){
     var img=document.createElement("img");img.className="av-img";img.src=user.avatar;
-    img.alt="";img.decoding="async";el.appendChild(img);
+    img.alt="";img.decoding="async";
+    img.onload=function(){
+      try{
+        var c=document.createElement("canvas");c.width=c.height=1;
+        var x=c.getContext("2d");x.drawImage(img,0,0,1,1);
+        var p=x.getImageData(0,0,1,1).data;
+        var r=p[0],g=p[1],b=p[2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+        var hue=0;if(d){if(mx===r)hue=60*(((g-b)/d)%6);else if(mx===g)hue=60*((b-r)/d+2);else hue=60*((r-g)/d+4)}
+        hue=(hue+360)%360;
+        var sat=mx?Math.max(.58,Math.min(.95,d/mx)):0.75;
+        var light=Math.max(38,Math.min(58,mx/255*62));
+        var glow="hsl("+Math.round(hue)+","+Math.round(sat*100)+"%,"+Math.round(light)+"%)";
+        el.style.boxShadow="0 0 10px "+glow+",0 0 22px "+glow;
+        el.style.borderColor=glow;
+      }catch(e){}
+    };
+    el.appendChild(img);
   }else el.textContent=user.name.charAt(0).toUpperCase();
 }
 function api(path,opts){
@@ -3125,16 +3148,24 @@ function drawAccount(){
   var file=document.createElement("input");file.type="file";file.accept="image/*";file.id="profile-picture-file";file.hidden=true;
   var change=document.createElement("button");change.type="button";change.className="ghost profile-change";change.textContent=u.avatar?"Change profile picture":"Upload profile picture";
   change.onclick=function(){file.click()};
-  var remove=document.createElement("button");remove.type="button";remove.className="ghost profile-remove";remove.textContent="Remove";
-  remove.hidden=!u.avatar;remove.onclick=function(){saveAvatar(null)};
+  var remove=document.createElement("button");remove.type="button";remove.className="ghost profile-remove";remove.textContent="Remove profile picture";
+  remove.hidden=!u.avatar;remove.onclick=function(){if(window.confirm("Remove your profile picture? Your account will remain unchanged."))saveAvatar(null)};
   file.onchange=function(){if(file.files&&file.files[0])processAvatar(file.files[0]);file.value=""};
   var msg=document.createElement("p");msg.className="note profile-msg";msg.id="profile-msg";msg.setAttribute("aria-live","polite");
   profile.appendChild(change);profile.appendChild(remove);profile.appendChild(file);profile.appendChild(msg);
+  var danger=document.createElement("div");danger.className="account-danger";
+  var dangerTitle=document.createElement("strong");dangerTitle.textContent="Delete account";
+  var dangerNote=document.createElement("p");dangerNote.textContent="Permanently delete your account, profile picture, friends data and game records. This cannot be undone.";
+  var delPass=document.createElement("input");delPass.type="password";delPass.maxLength=128;delPass.autocomplete="current-password";delPass.placeholder="Enter your password to confirm";delPass.setAttribute("aria-label","Password to confirm account deletion");
+  var delBtn=document.createElement("button");delBtn.type="button";delBtn.className="ghost account-delete";delBtn.textContent="Permanently delete my account";
+  var delMsg=document.createElement("p");delMsg.className="note account-delete-msg";delMsg.setAttribute("aria-live","polite");
+  delBtn.onclick=function(){deleteAccount(delPass,delBtn,delMsg)};
+  danger.appendChild(dangerTitle);danger.appendChild(dangerNote);danger.appendChild(delPass);danger.appendChild(delBtn);danger.appendChild(delMsg);
   var out=document.createElement("button");out.type="button";out.className="ghost am-out";out.textContent="Log out";out.onclick=logout;
   var fr=document.createElement("div");
   fr.innerHTML='<form class="fr-add" id="fr-form" novalidate><input id="fr-id" placeholder="Add friend: Name#TAG" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Friend name and tag"><button class="go sm" type="submit">Add</button></form><p class="fr-msg" id="fr-msg" aria-live="polite"></p><div id="am-lists"></div><div id="game-inbox" aria-live="polite"></div>';
   fr.querySelector("form").onsubmit=addFriend;
-  m.appendChild(top);m.appendChild(profile);m.appendChild(fr);m.appendChild(out);drawMyRole();drawFriends();drawGameInbox();
+  m.appendChild(top);m.appendChild(profile);m.appendChild(fr);m.appendChild(danger);m.appendChild(out);drawMyRole();drawFriends();drawGameInbox();
 }
 function profileMessage(t){var el=$("profile-msg");if(el)el.textContent=t||""}
 function processAvatar(file){
@@ -3163,6 +3194,16 @@ function saveAvatar(data){
     .then(function(d){account.user=d.user;store.set("static-user",JSON.stringify(account.user));drawAccount();loadSocial();})
     .catch(function(e){profileMessage(e.message||"Couldn't upload the image. Try again.")});
 }
+function deleteAccount(input,button,msg){
+  var password=input.value;
+  if(!password){msg.textContent="Enter your password to confirm deletion.";input.focus();return}
+  if(!window.confirm("This permanently deletes your account and its data. Are you absolutely sure?"))return;
+  button.disabled=true;msg.textContent="Deleting account…";
+  api("/account/delete",{method:"POST",body:{password:password}})
+    .then(function(){setAccount(null);msg.textContent="Account deleted."})
+    .catch(function(e){msg.textContent=e.message||"Couldn't delete the account. Try again.";button.disabled=false});
+}
+
 function setAccount(user,token){
   var prevKey=account&&account.user?keyOf(account.user):"";
   account={user:user||null,token:user?(token||""):""};
