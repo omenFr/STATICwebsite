@@ -1771,6 +1771,22 @@ header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px) saturate(1.3)
 .wr-path{display:flex;gap:6px;flex-wrap:wrap;color:var(--mute);font-size:.82rem;margin:10px 0}
 .wr-path span{color:var(--acc)}
 .wr-result{text-align:center;padding:38px 16px}
+.wr-lb{margin-top:16px}
+.wr-lb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.wr-lb-head h3{margin:0 0 5px}
+.wr-lb-head p{margin:0;color:var(--mute);font-size:.88rem}
+.wr-lb .seg{flex-shrink:0}
+.wr-lb .lb-list{gap:7px}
+.wr-lb .lb-row{padding:10px 12px}
+.wr-lb .lb-val:after{content:" wins";font-size:.75em;color:var(--mute);font-weight:500;margin-left:4px}
+.wr-result{position:relative;overflow:hidden;text-align:center;padding:clamp(24px,5vw,46px) 18px}
+.wr-result .wr-result-mark{font-size:clamp(2.8rem,8vw,5rem);line-height:1;margin-bottom:14px;filter:drop-shadow(0 0 18px hsla(var(--hue),90%,60%,.35))}
+.wr-result h2{margin-bottom:10px}
+.wr-result .wr-result-sub{font-size:1.05rem;color:var(--ink);margin:0 auto 8px;max-width:620px}
+.wr-result .wr-winner-line{font-weight:800;font-size:clamp(1.05rem,3vw,1.35rem);margin:14px 0}
+.wr-result .wr-result-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.wr-result .wr-result-meta span{padding:8px 11px;border:1px solid var(--line);border-radius:9px;color:var(--mute);font-size:.82rem}
+
 .wr-result h2{font:800 clamp(1.7rem,5vw,3rem) "Orbitron",sans-serif;color:var(--acc);margin:0 0 12px}
 .wr-muted{color:var(--mute);font-size:.9rem}
 @media(max-width:760px){
@@ -4164,6 +4180,37 @@ function wikiAction(action,extra){
   if(!wikiCode)return Promise.reject(Error("No room selected."));
   return wikiApi("action",{method:"POST",body:Object.assign({code:wikiCode,action:action},extra||{})});
 }
+var wikiLbScope="global",wikiLbSeq=0;
+function wikiDrawLeaderboard(){
+  var box=$("wr-leaderboard");if(!box)return;
+  var seq=++wikiLbSeq;
+  box.innerHTML='<div class="wr-lb-head"><div><h3>WIKI RACE WINS</h3><p>Most races won · lifetime stats</p></div><div class="seg" role="group" aria-label="Wiki Race leaderboard scope"><button type="button" data-scope="global">Global</button><button type="button" data-scope="friends">Friends</button></div></div><p class="lb-msg" id="wr-lb-msg" aria-live="polite">Loading leaderboard…</p><div class="lb-list" id="wr-lb-list"></div>';
+  var seg=box.querySelector(".seg");
+  [].forEach.call(seg.children,function(b){
+    b.setAttribute("aria-pressed",String(b.dataset.scope===wikiLbScope));
+    b.onclick=function(){wikiLbScope=b.dataset.scope;wikiDrawLeaderboard()};
+  });
+  var msg=$("wr-lb-msg"),list=$("wr-lb-list");
+  if(!account.user){
+    msg.textContent="Sign in to see global and friends Wiki Race wins.";
+    return;
+  }
+  api("/scores?game=wikirace&board=&scope="+wikiLbScope).then(function(d){
+    if(seq!==wikiLbSeq||!$("wr-lb-list"))return;
+    var rows=(d&&d.scores)||[];
+    msg.textContent=rows.length?"":(wikiLbScope==="friends"?"No wins from you or your friends yet.":"No Wiki Race wins yet. Be the first!");
+    rows.forEach(function(r,i){
+      list.appendChild(lbRow(i+1,r.name,r.tag,String(r.value),keyOf(r)===keyOf(account.user)));
+    });
+    if(d&&d.me&&d.me.rank>rows.length){
+      var gap=document.createElement("div");gap.className="lb-gap";gap.textContent="⋮";list.appendChild(gap);
+      list.appendChild(lbRow(d.me.rank,account.user.name,account.user.tag,String(d.me.value),true));
+    }
+  }).catch(function(e){
+    if(seq!==wikiLbSeq||!$("wr-lb-msg"))return;
+    msg.textContent=e&&e.status===401?"Sign in again to view the leaderboard.":netMsg(e);
+  });
+}
 function wikiInit(){
   if(!account.token){$("wr-root").innerHTML='<div class="wr-panel"><h3>ACCOUNT REQUIRED</h3><p class="note">Sign in to create a room or join your friends.</p><button class="go" type="button" id="wr-signin">Sign in</button></div>';$("wr-signin").onclick=function(){$("acct-btn").click()};return}
   if(wikiCode){wikiRefresh();return}
@@ -4172,7 +4219,8 @@ function wikiInit(){
 function wikiRenderHome(){
   var root=$("wr-root");root.innerHTML=
     '<div class="wr-shell"><div class="wr-panel"><h3>CREATE A RACE</h3><p class="wr-muted">Start a new room and invite friends to join directly from their friends list.</p><button class="go" id="wr-create" type="button">＋ Create room</button><p class="note" id="wr-note" aria-live="polite"></p></div>'+
-    '<div class="wr-panel"><h3>JOIN A ROOM</h3><div class="bar"><input id="wr-join-code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="go" id="wr-join" type="button">Join</button></div><p class="wr-muted">Or join an available lobby hosted by one of your friends below.</p><h3 style="margin-top:16px">FRIENDS&#39; ROOMS</h3><div id="wr-friend-rooms" class="wr-friend-rooms"><p class="wr-muted">Checking friends’ rooms…</p></div></div></div>';
+    '<div class="wr-panel"><h3>JOIN A ROOM</h3><div class="bar"><input id="wr-join-code" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off"><button class="go" id="wr-join" type="button">Join</button></div><p class="wr-muted">Or join an available lobby hosted by one of your friends below.</p><h3 style="margin-top:16px">FRIENDS&#39; ROOMS</h3><div id="wr-friend-rooms" class="wr-friend-rooms"><p class="wr-muted">Checking friends’ rooms…</p></div></div></div>'+
+    '<div id="wr-leaderboard" class="wr-panel wr-lb"></div>';
   $("wr-create").onclick=function(){
     this.disabled=true;wikiApi("create",{method:"POST",body:{}}).then(function(d){wikiCode=d.room.code;wikiRoom=d.room;wikiRenderRoom()}).catch(function(e){wikiMsg(e.message,true)}).finally(function(){var b=$("wr-create");if(b)b.disabled=false});
   };
@@ -4181,6 +4229,7 @@ function wikiRenderHome(){
     wikiJoinCode(code);
   };
   wikiLoadFriendRooms();
+  wikiDrawLeaderboard();
 }
 function wikiJoinCode(code){
   return wikiApi("join",{method:"POST",body:{code:code}}).then(function(d){wikiCode=d.room.code;wikiRoom=d.room;wikiRenderRoom()}).catch(function(e){wikiMsg(e.message,true);throw e});
@@ -4198,6 +4247,7 @@ function wikiRefresh(){
   wikiApi("state?code="+encodeURIComponent(wikiCode)).then(function(d){
     var old=wikiRoom&&wikiRoom.status;wikiRoom=d.room;
     if(old!==wikiRoom.status||!$("wr-room"))wikiRenderRoom();else wikiDrawRoom();
+    if(old!==wikiRoom.status&&wikiRoom.status==="finished")wikiDrawLeaderboard();
     if(wikiRoom.status==="playing"&&wikiCurrent==="")wikiOpenArticle(wikiRoom.start,true);
   }).catch(function(e){if(e.status===404||e.status===403){wikiStopPoll();wikiCode="";wikiRoom=null;wikiRenderHome()}});
 }
@@ -4208,7 +4258,7 @@ function wikiRenderRoom(){
   root.innerHTML='<div id="wr-room">'+
     '<div class="wr-panel" style="margin-bottom:14px"><div class="game-head"><div><h3>ROOM CODE</h3><div class="wr-roomcode" id="wr-code"></div><p class="wr-muted">Share this code with your friends.</p></div><div class="wr-actions"><button class="ghost sm" id="wr-copy">Copy invite code</button><button class="ghost sm" id="wr-leave">Leave room</button></div></div><p class="game-status" id="wr-note" aria-live="polite"></p></div>'+
     '<div class="wr-shell"><div class="wr-panel"><h3>RACE SETTINGS</h3><div class="wr-dests"><div><label class="note" for="wr-start">START ARTICLE</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-start" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-start-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rstart" title="Random start">↻</button></div><p class="wr-verify" id="wr-start-verify" aria-live="polite"></p></div><div><label class="note" for="wr-end">DESTINATION</label><div class="wr-dest"><div class="wr-suggest-wrap"><input id="wr-end" placeholder="Search Wikipedia articles…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"><div class="wr-suggestions" id="wr-end-suggestions" role="listbox"></div></div><button class="ghost sm" id="wr-rend" title="Random destination">↻</button></div><p class="wr-verify" id="wr-end-verify" aria-live="polite"></p></div></div><div class="wr-actions" id="wr-host-actions"><button class="go sm" id="wr-save">Save destinations</button><button class="ghost sm" id="wr-start-race">Start race</button></div><p class="wr-muted" id="wr-settings-note"></p></div>'+
-    '<div class="wr-panel"><h3>PLAYERS <span id="wr-count"></span></h3><div class="wr-players" id="wr-players"></div><button class="go" id="wr-ready">Ready up</button></div></div><div id="wr-play" style="margin-top:14px"></div></div>';
+    '<div class="wr-panel"><h3>PLAYERS <span id="wr-count"></span></h3><div class="wr-players" id="wr-players"></div><button class="go" id="wr-ready">Ready up</button></div></div><div id="wr-play" style="margin-top:14px"></div><div id="wr-leaderboard" class="wr-panel wr-lb"></div></div>';
   $("wr-code").textContent=r.code;
   $("wr-start").value=r.start||"";$("wr-end").value=r.end||"";if(r.start)wikiSetVerified("wr-start",r.start);if(r.end)wikiSetVerified("wr-end",r.end);
   $("wr-copy").onclick=function(){GenCopyWiki(r.code)};
@@ -4220,6 +4270,7 @@ function wikiRenderRoom(){
   $("wr-start-race").onclick=function(){wikiAction("start").then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
   $("wr-ready").onclick=function(){var latest=wikiRoom,me=latest&&latest.players.filter(wikiIsMe)[0];if(!me)return;wikiAction("ready",{ready:!me.ready}).then(wikiRefresh).catch(function(e){wikiMsg(e.message,true)})};
   wikiDrawRoom();
+  wikiDrawLeaderboard();
   wikiPoll=setInterval(wikiRefresh,2200);
 }
 function wikiDrawRoom(){
@@ -4333,10 +4384,23 @@ function wikiOpenArticle(title,reset){
 function wikiEscape(v){return String(v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function wikiDrawResult(){
   var box=$("wr-play");if(!box)return;
+  if(box.querySelector("#wr-result-screen"))return;
   var winner=wikiRoom.players.filter(function(p){return p.key===wikiRoom.winner})[0];
-  var won=winner&&wikiIsMe(winner);
-  box.innerHTML='<div class="wr-panel wr-result"><h2>'+(won?'YOU WON':'RACE FINISHED')+'</h2><p>'+(won?'You reached the destination first.':(winner?winner.name+"#"+winner.tag+" reached the destination first.":"The race has ended."))+'</p><p class="wr-muted">Start: '+wikiRoom.start+' · Finish: '+wikiRoom.end+'</p><button class="go" id="wr-back">Back to lobby</button></div>';
-  $("wr-back").onclick=function(){wikiAction("leave").finally(function(){wikiStopPoll();wikiCode="";wikiRoom=null;wikiCurrent="";wikiTrail=[];wikiRenderHome()})};
+  var isWinner=!!(wikiRoom.winner&&account.user&&wikiRoom.winner===keyOf(account.user));
+  var winnerName=wikiRoom.winnerName||(winner?winner.name:null);
+  var winnerTag=wikiRoom.winnerTag||(winner?winner.tag:null);
+  var duration=Number(wikiRoom.raceMs)||0;
+  var timeText=duration?Math.floor(duration/60000)+"m "+Math.floor(duration/1000)%60+"s":"—";
+  var headline=isWinner?"VICTORY!":"YOU LOST";
+  var mark=isWinner?"🏆":"🏁";
+  var sub=isWinner?"You reached the destination first. Well played!":"The race is over. Better luck on the next one.";
+  var who=winnerName?(winnerName+(winnerTag?"#"+winnerTag:"")+" won the race."):"The winner could not be identified.";
+  box.innerHTML='<div class="wr-panel wr-result" id="wr-result-screen"><div class="wr-result-mark">'+mark+'</div><h2>'+headline+'</h2><p class="wr-result-sub">'+sub+'</p><p class="wr-winner-line">'+wikiEscape(who)+'</p><div class="wr-result-meta"><span>START · '+wikiEscape(wikiRoom.start||"—")+'</span><span>FINISH · '+wikiEscape(wikiRoom.end||"—")+'</span><span>TIME · '+wikiEscape(timeText)+'</span></div><button class="go" id="wr-back">Back to Wiki Race</button></div>';
+  $("wr-back").onclick=function(){
+    wikiAction("leave").finally(function(){
+      wikiStopPoll();wikiCode="";wikiRoom=null;wikiCurrent="";wikiTrail=[];wikiRenderHome();
+    });
+  };
 }
 function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(function(){wikiMsg("Room code copied.")}).catch(function(){wikiMsg("Room code: "+code)});else wikiMsg("Room code: "+code)}
 
