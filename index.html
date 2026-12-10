@@ -1041,8 +1041,8 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
   white-space:nowrap;line-height:1;
 }
 .am-top .level-badge{min-width:37px;height:24px;font-size:.68rem}
-.level-ring{--progress:0;position:relative;display:inline-grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--progress)*1%),color-mix(in srgb,var(--acc) 16%,#202532) 0);box-shadow:0 0 10px var(--glow)}
-.level-ring:before{content:"";position:absolute;inset:3px;border-radius:50%;background:#090d16;border:1px solid var(--acc-dim)}
+.level-ring{--progress:0;position:relative;display:inline-grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--progress)*1%),transparent 0);filter:drop-shadow(0 0 5px var(--glow))}
+.level-ring:before{content:"";position:absolute;inset:3px;border-radius:50%;background:#090d16}
 .level-ring b{position:relative;color:var(--acc);font:800 .62rem "Orbitron",sans-serif;text-shadow:0 0 7px var(--glow)}
 .level-mini{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:2px 5px;border:1px solid var(--acc-dim);border-radius:5px;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,#080d18);font:800 .58rem "Orbitron",sans-serif;white-space:nowrap;box-shadow:0 0 7px var(--glow)}
 
@@ -1964,6 +1964,19 @@ main{width:100%;min-width:0}
   header .srch-btn:active:not(:disabled){transform:scale(.97)}
 }
 
+
+/* XP reward popup */
+.xp-reward{position:fixed;z-index:99999;left:50%;top:calc(env(safe-area-inset-top,0px) + 18px);width:min(390px,calc(100vw - 28px));transform:translate(-50%,-18px) scale(.96);opacity:0;pointer-events:none;padding:16px 17px;border:1px solid var(--acc-dim);border-radius:16px;background:linear-gradient(145deg,rgba(13,20,34,.98),rgba(6,10,19,.98));box-shadow:0 12px 45px rgba(0,0,0,.55),0 0 22px var(--glow);transition:opacity .22s,transform .22s}
+.xp-reward.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.xp-reward-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.xp-reward-kicker{color:var(--muted);font:800 .65rem "Orbitron",sans-serif;letter-spacing:.13em}
+.xp-reward-gain{color:var(--acc);font:900 1.35rem "Orbitron",sans-serif;text-shadow:0 0 12px var(--glow)}
+.xp-reward-desc{margin:5px 0 12px;color:var(--ink);font-weight:700}
+.xp-reward-track{height:8px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.09);border:1px solid var(--acc-dim)}
+.xp-reward-fill{height:100%;width:0;border-radius:20px;background:var(--acc);box-shadow:0 0 12px var(--glow);transition:width .55s cubic-bezier(.2,.8,.2,1)}
+.xp-reward-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:var(--muted);font-size:.75rem}
+.xp-reward-levelup{color:var(--acc);font:900 .75rem "Orbitron",sans-serif;margin-top:10px}
+
 </style>
 </head>
 <body>
@@ -2558,18 +2571,40 @@ $("yt").addEventListener("input",function(){
 var lbScope={mines:"global",blocks:"global"},lbSeq={mines:0,blocks:0};
 function lbBoard(g){return g==="mines"?diff:""}
 function lbFmt(g,v){return g==="mines"?Number(v).toFixed(1)+"s":String(v)}
-function refreshAccountProgress(){
+function refreshAccountProgress(source,showZero){
   if(!account.token)return Promise.resolve();
+  var before=Math.max(0,Number(account.user&&account.user.xpTotal)||0),beforeLevel=Math.max(1,Number(account.user&&account.user.level)||1);
   return api("/me").then(function(d){
     if(!d||!d.user)return;
     account.user=d.user;store.set("static-user",JSON.stringify(account.user));
+    var after=Math.max(0,Number(account.user.xpTotal)||0),gained=Math.max(0,after-before);
+    if(gained>0||showZero)showXpReward(gained,account.user,source||"PROGRESSION",beforeLevel);
     drawAccount();if(onAcctHook)onAcctHook();
   }).catch(function(){});
+}
+function ensureXpReward(){
+  var el=$("xp-reward");if(el)return el;
+  el=document.createElement("div");el.id="xp-reward";el.className="xp-reward";el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+  el.innerHTML='<div class="xp-reward-head"><span class="xp-reward-kicker">MATCH REWARD</span><strong class="xp-reward-gain" id="xp-reward-gain">+0 XP</strong></div><div class="xp-reward-desc" id="xp-reward-desc">Progress saved to your account</div><div class="xp-reward-track"><div class="xp-reward-fill" id="xp-reward-fill"></div></div><div class="xp-reward-foot"><span id="xp-reward-current">0 / 120 XP</span><span id="xp-reward-left">120 XP to next level</span></div><div class="xp-reward-levelup" id="xp-reward-levelup" hidden>LEVEL UP!</div>';
+  document.body.appendChild(el);return el;
+}
+var xpRewardTimer=null;
+function showXpReward(gained,user,source,beforeLevel){
+  var el=ensureXpReward(),level=Math.max(1,Number(user&&user.level)||1),xp=Math.max(0,Number(user&&user.xp)||0),next=Math.max(1,Number(user&&user.xpNext)||120),pct=Math.max(0,Math.min(100,xp/next*100));
+  $("xp-reward-gain").textContent="+"+Math.max(0,gained)+" XP";
+  $("xp-reward-desc").textContent=(source||"ACTIVITY").toUpperCase()+" · "+(gained>0?"XP added to your account":"No XP earned this time");
+  $("xp-reward-current").textContent=xp+" / "+next+" XP · LEVEL "+level;
+  $("xp-reward-left").textContent=Math.max(0,next-xp)+" XP to next level";
+  $("xp-reward-fill").style.width=pct+"%";
+  $("xp-reward-levelup").hidden=!(level>(Number(beforeLevel)||level));
+  $("xp-reward-levelup").textContent="LEVEL "+level+" REACHED";
+  el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
+  clearTimeout(xpRewardTimer);xpRewardTimer=setTimeout(function(){el.classList.remove("show")},4300);
 }
 function lbRecord(g,b,v,keep){
   if(!(v>0)||!account.token)return Promise.resolve();
   return api("/scores/submit",{method:"POST",body:{game:g,board:b||"",value:v},keepalive:!!keep})
-    .then(function(){return refreshAccountProgress()}).then(function(){drawLB(g)}).catch(function(){});
+    .then(function(){return refreshAccountProgress(g==="blocks"?"BLOCK BLAST":"MINESWEEPER",true)}).then(function(){drawLB(g)}).catch(function(){});
 }
 function loadBests(){
   if(!account.token){
@@ -2735,6 +2770,7 @@ function lose(k){
   setFace("😵");mineStatus("Boom! You hit a mine.");showRestart("↻ Restart");flashAlarm();
   mBoard.classList.remove("shake");void mBoard.offsetWidth;mBoard.classList.add("shake");
   vibrate([80,40,120]);
+  if(account.token)refreshAccountProgress("MINESWEEPER",true);
 }
 function win(){
   M.over=true;M.won=true;stopTimer();
@@ -3064,7 +3100,9 @@ function place(i,x,y){
   },maxD+370);
 }
 function gameOver(){
-  bb.over=true;bb.saved=true;lbRecord("blocks","",bb.score);
+  bb.over=true;bb.saved=true;
+  if(account.token&&bb.score>0)lbRecord("blocks","",bb.score);
+  else if(account.token)refreshAccountProgress("BLOCK BLAST",true);
   $("block-final").textContent="Final score: "+bb.score+(bb.score>=bestB&&bb.score>0?" — new best!":"");
   $("block-status").textContent="No more moves.";
   setTimeout(function(){$("block-over").hidden=false},550);
@@ -3699,7 +3737,9 @@ function gameMessage(type,t,err){var n=$("og-note-"+type);if(n){n.textContent=t|
 function loadGames(){
   if(!account.token)return;
   api("/games/state").then(function(d){
-    gameState.invites=d.invites||[];gameState.sent=d.sent||[];gameState.game=d.game||null;
+    var previous=gameState.game,nextGame=d.game||null;
+    gameState.invites=d.invites||[];gameState.sent=d.sent||[];gameState.game=nextGame;
+    if(previous&&previous.status==="playing"&&nextGame&&previous.id===nextGame.id&&nextGame.status!=="playing")refreshAccountProgress(gameLabel(nextGame.type),true);
     gameRecv=Date.now();gameDeadline=gameState.game?gameRecv+gameState.game.left:0;
     drawGameInbox();drawGameFriends();drawGames();
     setBadge(social.incoming.length+gameState.invites.length);
