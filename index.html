@@ -1033,14 +1033,19 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
 .level-badge{
   display:inline-flex;align-items:center;justify-content:center;
   min-width:31px;height:21px;padding:0 6px;box-sizing:border-box;
-  border:1px solid rgba(95,225,255,.7);border-radius:7px;
-  background:linear-gradient(145deg,rgba(20,105,145,.92),rgba(17,35,75,.96));
-  color:#e7fbff;font:800 .62rem "Orbitron",sans-serif;letter-spacing:.02em;
-  text-shadow:0 0 7px rgba(90,220,255,.75);
-  box-shadow:0 0 9px rgba(50,190,255,.28),inset 0 0 8px rgba(90,220,255,.12);
+  border:1px solid var(--acc-dim);border-radius:7px;
+  background:color-mix(in srgb,var(--acc) 18%,#080d18);
+  color:var(--acc);font:800 .62rem "Orbitron",sans-serif;letter-spacing:.02em;
+  text-shadow:0 0 7px var(--glow);
+  box-shadow:0 0 9px var(--glow),inset 0 0 8px color-mix(in srgb,var(--acc) 14%,transparent);
   white-space:nowrap;line-height:1;
 }
 .am-top .level-badge{min-width:37px;height:24px;font-size:.68rem}
+.level-ring{--progress:0;position:relative;display:inline-grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--progress)*1%),color-mix(in srgb,var(--acc) 16%,#202532) 0);box-shadow:0 0 10px var(--glow)}
+.level-ring:before{content:"";position:absolute;inset:3px;border-radius:50%;background:#090d16;border:1px solid var(--acc-dim)}
+.level-ring b{position:relative;color:var(--acc);font:800 .62rem "Orbitron",sans-serif;text-shadow:0 0 7px var(--glow)}
+.level-mini{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:2px 5px;border:1px solid var(--acc-dim);border-radius:5px;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,#080d18);font:800 .58rem "Orbitron",sans-serif;white-space:nowrap;box-shadow:0 0 7px var(--glow)}
+
 
 .av.big{width:46px;height:46px;flex-basis:46px;font-size:1.1rem}
 .acct-menu{
@@ -2553,10 +2558,18 @@ $("yt").addEventListener("input",function(){
 var lbScope={mines:"global",blocks:"global"},lbSeq={mines:0,blocks:0};
 function lbBoard(g){return g==="mines"?diff:""}
 function lbFmt(g,v){return g==="mines"?Number(v).toFixed(1)+"s":String(v)}
+function refreshAccountProgress(){
+  if(!account.token)return Promise.resolve();
+  return api("/me").then(function(d){
+    if(!d||!d.user)return;
+    account.user=d.user;store.set("static-user",JSON.stringify(account.user));
+    drawAccount();if(onAcctHook)onAcctHook();
+  }).catch(function(){});
+}
 function lbRecord(g,b,v,keep){
   if(!(v>0)||!account.token)return Promise.resolve();
   return api("/scores/submit",{method:"POST",body:{game:g,board:b||"",value:v},keepalive:!!keep})
-    .then(function(){drawLB(g)}).catch(function(){});
+    .then(function(){return refreshAccountProgress()}).then(function(){drawLB(g)}).catch(function(){});
 }
 function loadBests(){
   if(!account.token){
@@ -2581,12 +2594,13 @@ function mkPanel(g){
   var list=document.createElement("div");list.className="lb-list";list.id="lb-list-"+g;
   p.appendChild(h);p.appendChild(sub);p.appendChild(seg);p.appendChild(msg);p.appendChild(list);
 }
-function lbRow(rank,name,tag,val,me){
+function lbRow(rank,name,tag,val,me,level){
   var r=document.createElement("div");r.className="lb-row"+(me?" me":"")+(rank<=3?" top"+rank:"");
   r.style.animationDelay=Math.min(rank*30,300)+"ms";
   var rk=document.createElement("span");rk.className="lb-rank";rk.textContent=rank===1?"🥇":rank===2?"🥈":rank===3?"🥉":"#"+rank;
   var w=document.createElement("span");w.className="lb-who";w.appendChild(document.createTextNode(name));
   if(tag){var i=document.createElement("i");i.textContent="#"+tag;w.appendChild(i)}
+  if(level){w.appendChild(makeMiniLevel({level:level}))}
   var v=document.createElement("span");v.className="lb-val";v.textContent=val;
   r.appendChild(rk);r.appendChild(w);r.appendChild(v);return r;
 }
@@ -2606,10 +2620,10 @@ function drawLB(g){
     if(seq!==lbSeq[g])return;
     var rows=(d&&d.scores)||[],me=keyOf(account.user);
     msg.textContent=rows.length?"":(lbScope[g]==="friends"?"None of your friends have a score here yet.":"No scores yet. Be the first.");
-    rows.forEach(function(r,i){list.appendChild(lbRow(i+1,r.name,r.tag,lbFmt(g,r.value),keyOf(r)===me))});
+    rows.forEach(function(r,i){list.appendChild(lbRow(i+1,r.name,r.tag,lbFmt(g,r.value),keyOf(r)===me,r.level))});
     if(d&&d.me&&d.me.rank>rows.length){
       var gap=document.createElement("div");gap.className="lb-gap";gap.textContent="⋮";list.appendChild(gap);
-      list.appendChild(lbRow(d.me.rank,account.user.name,account.user.tag,lbFmt(g,d.me.value),true));
+      list.appendChild(lbRow(d.me.rank,account.user.name,account.user.tag,lbFmt(g,d.me.value),true,d.me.level));
     }
   }).catch(function(e){
     if(seq!==lbSeq[g])return;
@@ -3224,13 +3238,15 @@ function makeAvatar(user,el){
   }else el.textContent=user.name.charAt(0).toUpperCase();
 }
 function makeLevelBadge(user){
-  var badge=document.createElement("span");
-  badge.className="level-badge";
-  var level=Number.isSafeInteger(Number(user&&user.level))&&Number(user.level)>0?Number(user.level):1;
-  badge.textContent="LV "+level;
-  badge.setAttribute("aria-label","Level "+level);
-  return badge;
+  var level=Math.max(1,Number(user&&user.level)||1),xp=Math.max(0,Number(user&&user.xp)||0),next=Math.max(1,Number(user&&user.xpNext)||120);
+  var pct=Math.max(0,Math.min(100,xp/next*100));
+  var ring=document.createElement("span");ring.className="level-ring";ring.style.setProperty("--progress",pct.toFixed(2));
+  var number=document.createElement("b");number.textContent=level;ring.appendChild(number);
+  ring.title="Level "+level+" · "+xp+" / "+next+" XP to next level";
+  ring.setAttribute("aria-label","Level "+level+", "+Math.floor(pct)+" percent to next level");
+  return ring;
 }
+function makeMiniLevel(user){var p=document.createElement("span");p.className="level-mini";p.textContent="LV "+Math.max(1,Number(user&&user.level)||1);p.title="Level "+p.textContent.slice(3);return p;}
 function api(path,opts){
   opts=opts||{};
   var h={};
@@ -3461,7 +3477,7 @@ function startPresence(){
   clearInterval(pingTimer);clearInterval(socialTimer);presenceKey=k;
   ping();loadSocial();loadGames();
   pingTimer=setInterval(ping,120000);
-  socialTimer=setInterval(function(){if(!document.hidden){loadSocial();loadGames()}},15000);
+  socialTimer=setInterval(function(){if(!document.hidden){loadSocial();loadGames();refreshAccountProgress()}},15000);
 }
 function stopPresence(){clearInterval(pingTimer);clearInterval(socialTimer);pingTimer=socialTimer=null;presenceKey=""}
 function onAccountChange(){
@@ -3762,6 +3778,7 @@ function drawFriendList(type){
     var who=document.createElement("span");who.className="og-who";
     var nl=document.createElement("span");nl.className="nl";
     var nm=document.createElement("b");nm.textContent=f.name+"#"+f.tag;nl.appendChild(nm);
+    nl.appendChild(makeMiniLevel(f));
     var rt=roleTag(f.role);if(rt)nl.appendChild(rt);
     if(type==="chess"&&ratingsState.map[keyOf(f)]){var pill=document.createElement("span");pill.className="elo-pill";pill.textContent=ratingsState.map[keyOf(f)];pill.title="Chess rating";nl.appendChild(pill)}
     var st=document.createElement("span");st.className="og-st"+(f.online||sent?" on":"");st.textContent=sent?"INVITE SENT":(f.online?"ONLINE":"OFFLINE");
@@ -4207,9 +4224,10 @@ function drawRatings(){
   var me=ratingsState.me||{rating:1000,games:0,wins:0,losses:0,draws:0};
   var card=document.createElement("div");card.className="rk-me";
   var big=document.createElement("b");big.textContent=me.rating;
+  var myLevel=makeMiniLevel(me);
   var lab=document.createElement("span");lab.textContent=me.games?"YOUR RATING":"YOUR RATING · UNRANKED";
   var rec=document.createElement("small");rec.textContent=me.wins+"W · "+me.losses+"L · "+me.draws+"D";
-  card.appendChild(big);var col=document.createElement("div");col.appendChild(lab);col.appendChild(rec);card.appendChild(col);box.appendChild(card);
+  card.appendChild(big);card.appendChild(myLevel);var col=document.createElement("div");col.appendChild(lab);col.appendChild(rec);card.appendChild(col);box.appendChild(card);
   var tabs=document.createElement("div");tabs.className="rk-tabs";
   [["friends","Friends"],["global","Global"]].forEach(function(t){
     var b=document.createElement("button");b.type="button";b.textContent=t[1];b.className=ratingsState.tab===t[0]?"on":"";
@@ -4223,9 +4241,10 @@ function drawRatings(){
     var li=document.createElement("li");if(r.me)li.className="me";
     var n=document.createElement("span");n.className="n";n.textContent=i+1;
     var nm=document.createElement("span");nm.className="nm";nm.textContent=r.name+"#"+r.tag;
+    var level=makeMiniLevel(r);
     var g=document.createElement("small");g.textContent=r.games+(r.games===1?" game":" games");
     var rt=document.createElement("b");rt.textContent=r.rating;
-    li.appendChild(n);li.appendChild(nm);li.appendChild(g);li.appendChild(rt);ol.appendChild(li);
+    li.appendChild(n);li.appendChild(nm);li.appendChild(level);li.appendChild(g);li.appendChild(rt);ol.appendChild(li);
   });
   box.appendChild(ol);
 }
@@ -4253,6 +4272,7 @@ function frRow(f,dot,status,cls){
   var n=document.createElement("span");n.className="fn";
   var line=document.createElement("span");line.className="name-line";
   var b=document.createElement("b");b.textContent=f.name;line.appendChild(b);
+  line.appendChild(makeMiniLevel(f));
   var rt=roleTag(f.role);if(rt)line.appendChild(rt);
   var t=document.createElement("span");t.className="ft";t.textContent="#"+f.tag;
   n.appendChild(line);n.appendChild(t);
@@ -4479,11 +4499,11 @@ function wikiDrawLeaderboard(){
     var rows=(d&&d.scores)||[];
     msg.textContent=rows.length?"":(wikiLbScope==="friends"?"No wins from you or your friends yet.":"No Wiki Race wins yet. Be the first!");
     rows.forEach(function(r,i){
-      list.appendChild(lbRow(i+1,r.name,r.tag,String(r.value),keyOf(r)===keyOf(account.user)));
+      list.appendChild(lbRow(i+1,r.name,r.tag,String(r.value),keyOf(r)===keyOf(account.user),r.level));
     });
     if(d&&d.me&&d.me.rank>rows.length){
       var gap=document.createElement("div");gap.className="lb-gap";gap.textContent="⋮";list.appendChild(gap);
-      list.appendChild(lbRow(d.me.rank,account.user.name,account.user.tag,String(d.me.value),true));
+      list.appendChild(lbRow(d.me.rank,account.user.name,account.user.tag,String(d.me.value),true,d.me.level));
     }
   }).catch(function(e){
     if(seq!==wikiLbSeq||!$("wr-lb-msg"))return;
