@@ -2601,10 +2601,25 @@ function showXpReward(gained,user,source,beforeLevel){
   el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
   clearTimeout(xpRewardTimer);xpRewardTimer=setTimeout(function(){el.classList.remove("show")},4300);
 }
-function lbRecord(g,b,v,keep){
-  if(!(v>0)||!account.token)return Promise.resolve();
-  return api("/scores/submit",{method:"POST",body:{game:g,board:b||"",value:v},keepalive:!!keep})
-    .then(function(){return refreshAccountProgress(g==="blocks"?"BLOCK BLAST":"MINESWEEPER",true)}).then(function(){drawLB(g)}).catch(function(){});
+function newProgressEventId(){return Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,12)+"_"+Math.random().toString(36).slice(2,8)}
+function applyProgressAward(d,source){
+  if(!d)return;
+  var beforeLevel=Math.max(1,Number(account.user&&account.user.level)||1);
+  if(d.user){account.user=d.user;store.set("static-user",JSON.stringify(account.user));}
+  if(account.user)showXpReward(Math.max(0,Number(d.xpAwarded)||0),account.user,source||"ACTIVITY",beforeLevel);
+  drawAccount();if(onAcctHook)onAcctHook();
+}
+function awardActivity(game,result,difficulty,source){
+  if(!account.token)return Promise.resolve();
+  return api("/progress/award",{method:"POST",body:{game:game,result:result,difficulty:difficulty,eventId:newProgressEventId()}})
+    .then(function(d){applyProgressAward(d,source||game.toUpperCase())}).catch(function(){});
+}
+function lbRecord(g,b,v,keep,award){
+  if(!(v>=0)||!account.token)return Promise.resolve();
+  var body={game:g,board:b||"",value:v};
+  if(award!==false)body.runId=newProgressEventId();
+  return api("/scores/submit",{method:"POST",body:body,keepalive:!!keep})
+    .then(function(d){if(award!==false)applyProgressAward(d,g==="blocks"?"BLOCK BLAST":"MINESWEEPER");drawLB(g)}).catch(function(){});
 }
 function loadBests(){
   if(!account.token){
@@ -2770,7 +2785,7 @@ function lose(k){
   setFace("😵");mineStatus("Boom! You hit a mine.");showRestart("↻ Restart");flashAlarm();
   mBoard.classList.remove("shake");void mBoard.offsetWidth;mBoard.classList.add("shake");
   vibrate([80,40,120]);
-  if(account.token)refreshAccountProgress("MINESWEEPER",true);
+  if(account.token)awardActivity("mines","lost",diff,"MINESWEEPER · GAME OVER");
 }
 function win(){
   M.over=true;M.won=true;stopTimer();
@@ -3101,8 +3116,7 @@ function place(i,x,y){
 }
 function gameOver(){
   bb.over=true;bb.saved=true;
-  if(account.token&&bb.score>0)lbRecord("blocks","",bb.score);
-  else if(account.token)refreshAccountProgress("BLOCK BLAST",true);
+  if(account.token)lbRecord("blocks","",bb.score,false,true);
   $("block-final").textContent="Final score: "+bb.score+(bb.score>=bestB&&bb.score>0?" — new best!":"");
   $("block-status").textContent="No more moves.";
   setTimeout(function(){$("block-over").hidden=false},550);
@@ -3110,7 +3124,7 @@ function gameOver(){
 function resetBlocks(){
   if(clearTimer){clearTimeout(clearTimer);clearTimer=null}
   if(drag)endDrag(null,true);
-  if(bb&&!bb.saved&&bb.score>0)lbRecord("blocks","",bb.score);
+  if(bb&&!bb.saved&&bb.score>0)lbRecord("blocks","",bb.score,false,false);
   bb={cells:Array(BW*BW).fill(0),pieces:[],score:0,combo:0,over:false,clearing:false};
   bb.pieces=genPieces();
   $("block-over").hidden=true;$("block-status").textContent="Drag a shape onto the board.";
@@ -4472,7 +4486,7 @@ document.addEventListener("keydown",function(e){
 window.addEventListener("resize",restrike);
 
 window.addEventListener("pagehide",function(){wikiStopPoll();
-  if(bb&&!bb.saved&&bb.score>0&&account.token){bb.saved=true;lbRecord("blocks","",bb.score,true)}
+  if(bb&&!bb.saved&&bb.score>0&&account.token){bb.saved=true;lbRecord("blocks","",bb.score,true,false)}
 });
 
 
