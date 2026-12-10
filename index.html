@@ -1029,6 +1029,19 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
   overflow:hidden;
 }
 .av-img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.acct-avatar-level{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+.level-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:31px;height:21px;padding:0 6px;box-sizing:border-box;
+  border:1px solid rgba(95,225,255,.7);border-radius:7px;
+  background:linear-gradient(145deg,rgba(20,105,145,.92),rgba(17,35,75,.96));
+  color:#e7fbff;font:800 .62rem "Orbitron",sans-serif;letter-spacing:.02em;
+  text-shadow:0 0 7px rgba(90,220,255,.75);
+  box-shadow:0 0 9px rgba(50,190,255,.28),inset 0 0 8px rgba(90,220,255,.12);
+  white-space:nowrap;line-height:1;
+}
+.am-top .level-badge{min-width:37px;height:24px;font-size:.68rem}
+
 .av.big{width:46px;height:46px;flex-basis:46px;font-size:1.1rem}
 .acct-menu{
   position:absolute;
@@ -3210,6 +3223,14 @@ function makeAvatar(user,el){
     el.appendChild(img);
   }else el.textContent=user.name.charAt(0).toUpperCase();
 }
+function makeLevelBadge(user){
+  var badge=document.createElement("span");
+  badge.className="level-badge";
+  var level=Number.isSafeInteger(Number(user&&user.level))&&Number(user.level)>0?Number(user.level):1;
+  badge.textContent="LV "+level;
+  badge.setAttribute("aria-label","Level "+level);
+  return badge;
+}
 function api(path,opts){
   opts=opts||{};
   var h={};
@@ -3239,18 +3260,22 @@ function drawAccount(){
   }
   var u=account.user;
   b.className="acct";
+  var avatarGroup=document.createElement("span");avatarGroup.className="acct-avatar-level";
   var av=document.createElement("span");makeAvatar(u,av);
+  avatarGroup.appendChild(av);avatarGroup.appendChild(makeLevelBadge(u));
   var nm=document.createElement("span");nm.className="nm";nm.textContent=u.name;
   var tg=document.createElement("span");tg.className="tg";tg.textContent="#"+u.tag;
-  b.appendChild(av);b.appendChild(nm);b.appendChild(tg);
-  b.setAttribute("aria-label","Account menu for "+u.name+"#"+u.tag);
+  b.appendChild(avatarGroup);b.appendChild(nm);b.appendChild(tg);
+  b.setAttribute("aria-label","Account menu for "+u.name+"#"+u.tag+", level "+(u.level||1));
   var top=document.createElement("div");top.className="am-top";
+  var avatarGroup2=document.createElement("span");avatarGroup2.className="acct-avatar-level";
   var av2=document.createElement("span");makeAvatar(u,av2);av2.classList.add("big");
+  avatarGroup2.appendChild(av2);avatarGroup2.appendChild(makeLevelBadge(u));
   var who=document.createElement("div");
   var n1=document.createElement("span");n1.className="am-name";n1.textContent=u.name;
   var n2=document.createElement("span");n2.className="am-tag";n2.textContent="#"+u.tag;
   var slot=document.createElement("span");slot.className="am-role";slot.id="am-role-slot";
-  who.appendChild(n1);who.appendChild(n2);who.appendChild(slot);top.appendChild(av2);top.appendChild(who);
+  who.appendChild(n1);who.appendChild(n2);who.appendChild(slot);top.appendChild(avatarGroup2);top.appendChild(who);
   var profile=document.createElement("div");profile.className="profile-edit";
   var file=document.createElement("input");file.type="file";file.accept="image/*";file.id="profile-picture-file";file.hidden=true;
   var change=document.createElement("button");change.type="button";change.className="ghost profile-change";change.textContent=u.avatar?"Change profile picture":"Upload profile picture";
