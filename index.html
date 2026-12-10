@@ -995,7 +995,7 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
 }
 
 /* ---------- accounts ---------- */
-.acct-wrap{position:relative;margin-left:auto;display:flex}
+.acct-wrap{position:relative;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .acct{
   display:inline-flex;
   align-items:center;
@@ -1048,6 +1048,9 @@ nav#cats button .ci{margin-right:8px;opacity:.85;font-size:.85em}
 
 
 .av.big{width:46px;height:46px;flex-basis:46px;font-size:1.1rem}
+.token-balance{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:22px;padding:2px 9px;border:1px solid color-mix(in srgb,var(--acc) 58%,transparent);border-radius:999px;background:color-mix(in srgb,var(--acc) 11%,rgba(4,8,15,.9));color:var(--acc);font:800 .62rem "Orbitron",sans-serif;letter-spacing:.07em;text-shadow:0 0 8px var(--glow);box-shadow:0 0 10px color-mix(in srgb,var(--acc) 18%,transparent);white-space:nowrap}
+.token-balance .token-icon{font-size:.85rem;line-height:1}
+.token-balance[hidden]{display:none}
 .acct-menu{
   position:absolute;
   right:0;
@@ -1893,7 +1896,7 @@ header .srch-btn{
   white-space:nowrap;
 }
 header .srch-btn:active:not(:disabled){transform:scale(.97)}
-header .acct-wrap{grid-area:account;margin:0;min-width:0}
+header .acct-wrap{grid-area:account;margin:0;min-width:0;align-self:start}
 header .watermark{display:none}
 header nav#cats button{flex:0 0 auto;padding:8px 12px}
 main{width:100%;min-width:0}
@@ -3320,13 +3323,16 @@ function logout(){
   setAccount(null);
 }
 function drawAccount(){
-  var b=$("acct-btn"),m=$("acct-menu");
-  b.innerHTML="";m.innerHTML="";
+  var b=$("acct-btn"),m=$("acct-menu"),wallet=$("token-balance");
+  b.innerHTML="";m.innerHTML="";if(wallet)wallet.hidden=true;
   if(!account.user)closeAcctMenu();
   if(!account.user){
     b.className="acct out";b.textContent="SIGN IN";b.setAttribute("aria-label","Sign in or create an account");return;
   }
   var u=account.user;
+  if(!wallet){wallet=document.createElement("div");wallet.id="token-balance";wallet.className="token-balance";wallet.setAttribute("aria-label","STATIC Tokens balance");$("acct-btn").parentNode.appendChild(wallet);}
+  wallet.innerHTML='<span class="token-icon" aria-hidden="true">✦</span><span>STATIC TOKENS</span><b>'+Math.max(0,Number(u.tokens)||0).toLocaleString()+ '</b>';
+  wallet.hidden=false;
   b.className="acct";
   var avatarGroup=document.createElement("span");avatarGroup.className="acct-avatar-level";
   var av=document.createElement("span");makeAvatar(u,av);
