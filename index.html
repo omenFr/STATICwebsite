@@ -1968,18 +1968,22 @@ main{width:100%;min-width:0}
 }
 
 
-/* XP reward popup */
-.xp-reward{position:fixed;z-index:99999;left:50%;top:calc(env(safe-area-inset-top,0px) + 18px);width:min(390px,calc(100vw - 28px));transform:translate(-50%,-18px) scale(.96);opacity:0;pointer-events:none;padding:16px 17px;border:1px solid var(--acc-dim);border-radius:16px;background:linear-gradient(145deg,rgba(13,20,34,.98),rgba(6,10,19,.98));box-shadow:0 12px 45px rgba(0,0,0,.55),0 0 22px var(--glow);transition:opacity .22s,transform .22s}
-.xp-reward.show{opacity:1;transform:translate(-50%,0) scale(1)}
-.xp-reward-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.xp-reward-kicker{color:var(--muted);font:800 .65rem "Orbitron",sans-serif;letter-spacing:.13em}
-.xp-reward-gain{color:var(--acc);font:900 1.35rem "Orbitron",sans-serif;text-shadow:0 0 12px var(--glow)}
-.xp-reward-desc{margin:5px 0 12px;color:var(--ink);font-weight:700}
-.xp-reward-track{height:8px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.09);border:1px solid var(--acc-dim)}
-.xp-reward-fill{height:100%;width:0;border-radius:20px;background:var(--acc);box-shadow:0 0 12px var(--glow);transition:width .55s cubic-bezier(.2,.8,.2,1)}
-.xp-reward-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:var(--muted);font-size:.75rem}
-.xp-reward-levelup{color:var(--acc);font:900 .75rem "Orbitron",sans-serif;margin-top:10px}
-
+/* reward popup */
+.xp-reward{position:fixed;z-index:99999;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);width:min(330px,calc(100vw - 24px));transform:translate(-50%,-14px);opacity:0;pointer-events:none;padding:14px 16px 13px;border:1px solid var(--acc-dim);border-radius:18px;background:rgba(8,6,8,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 26px var(--glow);transition:opacity .22s,transform .22s}
+.xp-reward.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;cursor:pointer}
+.xr-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:700 .6rem Orbitron,sans-serif;letter-spacing:.18em;color:var(--mute)}
+.xr-top b{color:var(--acc);font-weight:800}
+.xr-gains{display:flex;gap:8px;margin:10px 0 12px}
+.xr-chip{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:9px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid hsla(var(--hue),calc(100% * var(--s)),58%,.3)}
+.xr-chip b{font:800 1.3rem Orbitron,sans-serif;color:#fff;text-shadow:0 0 12px var(--glow)}
+.xr-chip span{font:700 .58rem Orbitron,sans-serif;letter-spacing:.12em;color:var(--acc)}
+.xr-chip.none{color:var(--mute);justify-content:center;font-size:.95rem}.xr-chip.none b{font:600 .95rem Rajdhani,sans-serif;color:var(--mute);text-shadow:none}
+.xr-bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.xr-bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--acc-dim),var(--acc));box-shadow:0 0 10px var(--glow);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.xr-foot{display:flex;justify-content:space-between;margin-top:7px;font:700 .62rem Orbitron,sans-serif;letter-spacing:.08em;color:var(--mute)}
+.xr-foot .xr-lv{color:var(--ink)}
+.xr-up{margin-top:9px;text-align:center;font:800 .68rem Orbitron,sans-serif;letter-spacing:.14em;color:#fff;background:var(--acc-dim);border-radius:9px;padding:6px 8px}
+.xr-up[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -2574,43 +2578,53 @@ $("yt").addEventListener("input",function(){
 var lbScope={mines:"global",blocks:"global"},lbSeq={mines:0,blocks:0};
 function lbBoard(g){return g==="mines"?diff:""}
 function lbFmt(g,v){return g==="mines"?Number(v).toFixed(1)+"s":String(v)}
+function snapProgress(){
+  var u=account.user||{};
+  return {xpTotal:Math.max(0,+u.xpTotal||0),tokens:Math.max(0,+u.tokens||0),level:Math.max(1,+u.level||1),xp:Math.max(0,+u.xp||0),next:Math.max(1,+u.xpNext||120)};
+}
 function refreshAccountProgress(source,showZero){
   if(!account.token)return Promise.resolve();
-  var before=Math.max(0,Number(account.user&&account.user.xpTotal)||0),beforeLevel=Math.max(1,Number(account.user&&account.user.level)||1);
+  var before=snapProgress();
   return api("/me").then(function(d){
     if(!d||!d.user)return;
     account.user=d.user;store.set("static-user",JSON.stringify(account.user));
-    var after=Math.max(0,Number(account.user.xpTotal)||0),gained=Math.max(0,after-before);
-    if(gained>0||showZero)showXpReward(gained,account.user,source||"PROGRESSION",beforeLevel);
+    var now=snapProgress(),xg=Math.max(0,now.xpTotal-before.xpTotal),tg=Math.max(0,now.tokens-before.tokens);
+    if(xg>0||tg>0||showZero)showReward(xg,tg,source||"PROGRESSION",before);
     drawAccount();if(onAcctHook)onAcctHook();
   }).catch(function(){});
 }
-function ensureXpReward(){
-  var el=$("xp-reward");if(el)return el;
-  el=document.createElement("div");el.id="xp-reward";el.className="xp-reward";el.setAttribute("role","status");el.setAttribute("aria-live","polite");
-  el.innerHTML='<div class="xp-reward-head"><span class="xp-reward-kicker">MATCH REWARD</span><strong class="xp-reward-gain" id="xp-reward-gain">+0 XP</strong></div><div class="xp-reward-desc" id="xp-reward-desc">Progress saved to your account</div><div class="xp-reward-track"><div class="xp-reward-fill" id="xp-reward-fill"></div></div><div class="xp-reward-foot"><span id="xp-reward-current">0 / 120 XP</span><span id="xp-reward-left">120 XP to next level</span></div><div class="xp-reward-levelup" id="xp-reward-levelup" hidden>LEVEL UP!</div>';
-  document.body.appendChild(el);return el;
-}
-var xpRewardTimer=null;
-function showXpReward(gained,user,source,beforeLevel){
-  var el=ensureXpReward(),level=Math.max(1,Number(user&&user.level)||1),xp=Math.max(0,Number(user&&user.xp)||0),next=Math.max(1,Number(user&&user.xpNext)||120),pct=Math.max(0,Math.min(100,xp/next*100));
-  $("xp-reward-gain").textContent="+"+Math.max(0,gained)+" XP";
-  $("xp-reward-desc").textContent=(source||"ACTIVITY").toUpperCase()+" · "+(gained>0?"XP added to your account":"No XP earned this time");
-  $("xp-reward-current").textContent=xp+" / "+next+" XP · LEVEL "+level;
-  $("xp-reward-left").textContent=Math.max(0,next-xp)+" XP to next level";
-  $("xp-reward-fill").style.width=pct+"%";
-  $("xp-reward-levelup").hidden=!(level>(Number(beforeLevel)||level));
-  $("xp-reward-levelup").textContent="LEVEL "+level+" REACHED";
-  el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
-  clearTimeout(xpRewardTimer);xpRewardTimer=setTimeout(function(){el.classList.remove("show")},4300);
-}
-function newProgressEventId(){return Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,12)+"_"+Math.random().toString(36).slice(2,8)}
 function applyProgressAward(d,source){
   if(!d)return;
-  var beforeLevel=Math.max(1,Number(account.user&&account.user.level)||1);
-  if(d.user){account.user=d.user;store.set("static-user",JSON.stringify(account.user));}
-  if(account.user)showXpReward(Math.max(0,Number(d.xpAwarded)||0),account.user,source||"ACTIVITY",beforeLevel);
+  var before=snapProgress();
+  if(d.user){account.user=d.user;store.set("static-user",JSON.stringify(account.user))}
+  var now=snapProgress();
+  if(account.user)showReward(Math.max(0,now.xpTotal-before.xpTotal),Math.max(0,now.tokens-before.tokens),source||"ACTIVITY",before);
   drawAccount();if(onAcctHook)onAcctHook();
+}
+var rewardTimer=null;
+function showReward(xg,tg,source,before){
+  var el=$("xp-reward");
+  if(!el){
+    el=document.createElement("div");el.id="xp-reward";el.className="xp-reward";el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+    el.innerHTML='<div class="xr-top"><b>REWARD</b><span class="xr-src"></span></div><div class="xr-gains"></div><div class="xr-bar"><i></i></div><div class="xr-foot"><span class="xr-lv"></span><span class="xr-xp"></span></div><div class="xr-up" hidden></div>';
+    el.onclick=function(){el.classList.remove("show")};
+    document.body.appendChild(el);
+  }
+  var u=account.user||{},level=Math.max(1,+u.level||1),xp=Math.max(0,+u.xp||0),next=Math.max(1,+u.xpNext||120),up=level>before.level;
+  el.querySelector(".xr-src").textContent=String(source||"").toUpperCase();
+  var box=el.querySelector(".xr-gains");box.innerHTML="";
+  function chip(big,small,cls){var c=document.createElement("div");c.className="xr-chip "+(cls||"");var b=document.createElement("b"),s=document.createElement("span");b.textContent=big;s.textContent=small||"";c.appendChild(b);c.appendChild(s);box.appendChild(c)}
+  if(xg>0)chip("+"+xg.toLocaleString(),"XP");
+  if(tg>0)chip("+"+tg.toLocaleString(),"✦ TOKENS","tok");
+  if(!xg&&!tg)chip("No reward this time","","none");
+  el.querySelector(".xr-lv").textContent="LEVEL "+level;
+  el.querySelector(".xr-xp").textContent=xp.toLocaleString()+" / "+next.toLocaleString()+" XP";
+  var upEl=el.querySelector(".xr-up");upEl.hidden=!up;upEl.textContent="LEVEL UP · YOU'RE NOW LEVEL "+level;
+  var bar=el.querySelector(".xr-bar i");
+  bar.style.transition="none";bar.style.width=(up?0:Math.min(100,before.xp/before.next*100))+"%";void bar.offsetWidth;
+  bar.style.transition="";bar.style.width=Math.min(100,xp/next*100)+"%";
+  el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
+  clearTimeout(rewardTimer);rewardTimer=setTimeout(function(){el.classList.remove("show")},4800);
 }
 function startRun(game,board){
   if(!account.token)return Promise.resolve(null);
@@ -4788,6 +4802,14 @@ function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText
   +".bs-c.ship{background:#6b7785}.bs-c.miss::after{content:'•';color:#7fb4e0}"
   +".bs-c.hit{background:var(--acc-dim)}.bs-c.hit::after{content:'✕';color:#fff}"
   +".bs-c.sunk{background:var(--acc);box-shadow:0 0 10px var(--glow)}.bs-c.last{outline:2px solid #fff}"
+  +".bs-dock{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:440px}"
+  +".bs-chip{display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:.15s}"
+  +".bs-chip .nm{font:700 .58rem Orbitron,sans-serif;letter-spacing:.08em;color:var(--mute)}"
+  +".bs-chip .sq{display:flex;gap:2px}.bs-chip .sq i{width:13px;height:13px;border-radius:3px;background:var(--sc)}"
+  +".bs-chip.sel{border-color:var(--acc);box-shadow:0 0 14px var(--glow)}.bs-chip.done{opacity:.4}.bs-chip.lift{opacity:.25}"
+  +".bs-g.setup{touch-action:none;user-select:none;-webkit-user-select:none}.bs-g.setup .bs-c{cursor:grab}"
+  +".bs-c.pv{background:#3fbf7f!important}.bs-c.pvbad{background:#d8465a!important}"
+  +["#8fb4d6","#7fcfc0","#c9b27a","#b58fd6","#d68f9f"].map(function(c,n){return ".bs-c.s"+n+"{background:"+c+"}.bs-chip[data-n='"+n+"']{--sc:"+c+"}"}).join("")
   +"@media(min-width:901px){"
   +"header{width:min(960px,calc(100% - 24px));margin:8px auto 0;top:8px;padding:6px 14px;gap:10px;border:1px solid var(--acc-dim);border-radius:16px;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:'brand nav search account'}"
   +"header h1{font-size:1.05rem}header nav#cats button{font-size:.8rem;padding:6px 9px}header nav#cats .ci{display:none}"
@@ -4808,21 +4830,92 @@ function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText
   show=function(name){baseShow(name);if(name==="battleship"){drawGameFriends();loadGames()}};
 
   var SIZES=[5,4,3,3,2],NAMES=["Carrier","Battleship","Cruiser","Submarine","Destroyer"];
-  var place=null; /* my fleet while I am still placing it */
-  function fresh(id){return {id:id,ships:[null,null,null,null,null],across:true,busy:false}}
-  function cellsFor(start,len,across,ships){
-    var x=start%10,y=Math.floor(start/10),out=[];
-    if(across)x=Math.min(x,10-len);else y=Math.min(y,10-len);
-    for(var i=0;i<len;i++)out.push((y+(across?0:i))*10+x+(across?i:0));
-    var taken=[].concat.apply([],ships.filter(Boolean));
-    return out.some(function(c){return taken.indexOf(c)>=0})?null:out;
+  var place=null; /* my fleet while I am still placing it: ships are {x,y,len,across} */
+  function fresh(id){return {id:id,ships:[null,null,null,null,null],sel:0,across:true,busy:false,drag:null,tap:null}}
+  function shipCells(s){var o=[];for(var i=0;i<s.len;i++)o.push((s.y+(s.across?0:i))*10+s.x+(s.across?i:0));return o}
+  function anchor(len,across,cell,seg){
+    var x=cell%10,y=Math.floor(cell/10);
+    if(across)x-=seg;else y-=seg;
+    return {x:Math.max(0,Math.min(across?10-len:9,x)),y:Math.max(0,Math.min(across?9:10-len,y)),len:len,across:across};
+  }
+  function freeIn(s,ships,skip){
+    var taken=[];ships.forEach(function(o,n){if(o&&n!==skip)taken=taken.concat(shipCells(o))});
+    return shipCells(s).every(function(c){return taken.indexOf(c)<0});
   }
   function randomFleet(){
     var ships=[null,null,null,null,null];
-    SIZES.forEach(function(len,n){
-      while(!ships[n])ships[n]=cellsFor(Math.floor(Math.random()*100),len,Math.random()<.5,ships);
-    });
+    SIZES.forEach(function(len,n){var s;do{s=anchor(len,Math.random()<.5,Math.floor(Math.random()*100),0)}while(!freeIn(s,ships,n));ships[n]=s});
     return ships;
+  }
+  function cellAt(e){ /* on touch the preview sits a little above the finger so it stays visible */
+    var el=document.elementFromPoint(e.clientX,e.clientY-(e.pointerType==="touch"?36:0));
+    el=el&&el.closest&&el.closest("#bs-foe .bs-c");return el?+el.dataset.i:-1;
+  }
+  function preview(d,c){
+    d.cell=c;
+    if(c<0){d.pv=null;return}
+    var s=anchor(SIZES[d.n],d.across,c,d.seg);d.pv={s:s,ok:freeIn(s,place.ships,d.n)};
+  }
+  function paintSetup(){
+    var d=place.drag,map={},pc={},ok=true,done=place.ships.filter(Boolean).length;
+    place.ships.forEach(function(s,n){if(s)shipCells(s).forEach(function(c){map[c]=n})});
+    if(d&&d.pv){shipCells(d.pv.s).forEach(function(c){pc[c]=1});ok=d.pv.ok}
+    [].forEach.call($("bs-foe").children,function(el,i){
+      el.className="bs-c"+(i in map?" ship s"+map[i]:"")+(i in pc?(ok?" pv":" pvbad"):"");
+    });
+    [].forEach.call($("bs-dock").children,function(ch,n){
+      ch.className="bs-chip"+(place.ships[n]?" done":"")+(n===place.sel&&!place.ships[n]?" sel":"")+(d&&d.n===n?" lift":"");
+    });
+    $("bs-left").textContent=done===5?"FLEET READY · TAP READY":"PLACE YOUR FLEET · "+done+"/5 · DRAG OR TAP";
+    $("bs-rot").textContent="Direction: "+((d?d.across:place.across)?"across ↔":"down ↕");
+    $("bs-ready").disabled=done<5||place.busy;
+  }
+  function buildSetup(){
+    var box=$("bs-foe"),dock=$("bs-dock");
+    if(box.dataset.mode!=="setup"){
+      box.innerHTML="";box.className="bs-g setup";box.dataset.mode="setup";
+      for(var i=0;i<100;i++){
+        var c=document.createElement("button");c.type="button";c.className="bs-c";c.dataset.i=i;
+        c.setAttribute("aria-label","ABCDEFGHIJ"[i%10]+(Math.floor(i/10)+1));box.appendChild(c);
+      }
+    }
+    if(!dock.children.length)SIZES.forEach(function(len,n){
+      var ch=document.createElement("div");ch.dataset.n=n;
+      ch.innerHTML='<span class="nm">'+NAMES[n]+'</span><span class="sq">'+new Array(len+1).join("<i></i>")+'</span>';
+      dock.appendChild(ch);
+    });
+    paintSetup();
+  }
+  function startDrag(n,e,seg,dock){
+    var s=place.ships[n];
+    place.drag={n:n,seg:seg,id:e.pointerId,x0:e.clientX,y0:e.clientY,moved:false,pv:null,cell:-1,orig:s,dock:!!dock,across:s?s.across:place.across};
+    place.ships[n]=null;place.sel=n;paintSetup();
+  }
+  function endPress(e){
+    if(!place)return;
+    var t=place.tap,d=place.drag;
+    if(t&&e.pointerId===t.id){ /* a tap on an empty square places the selected ship there */
+      place.tap=null;
+      if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<10&&cellAt(e)===t.cell&&place.sel>=0&&!place.ships[place.sel]){
+        var s=anchor(SIZES[place.sel],place.across,t.cell,0);
+        if(freeIn(s,place.ships,place.sel)){place.ships[place.sel]=s;place.sel=place.ships.indexOf(null);gameMessage("bs","")}
+        else gameMessage("bs","That ship doesn't fit there.",true);
+        paintSetup();
+      }
+      return;
+    }
+    if(!d||e.pointerId!==d.id)return;
+    place.drag=null;
+    if(d.moved){
+      place.ships[d.n]=d.pv&&d.pv.ok?d.pv.s:d.orig;   /* a bad drop puts the ship back where it was */
+      place.sel=place.ships.indexOf(null);gameMessage("bs","");
+    }else if(d.dock){place.ships[d.n]=null;place.sel=d.n}   /* tap on a dock card: select it, or pick it up again */
+    else{ /* tap on a placed ship: turn it around */
+      var o=d.orig,r=anchor(o.len,!o.across,o.y*10+o.x,0),ok=freeIn(r,place.ships,d.n);
+      place.ships[d.n]=ok?r:o;place.sel=place.ships.indexOf(null);
+      gameMessage("bs",ok?"":"No room to turn that ship here.",!ok);
+    }
+    paintSetup();
   }
   function button(i,cls,off,click){
     var c=document.createElement("button");c.type="button";c.className="bs-c"+cls;c.disabled=off;
@@ -4830,27 +4923,9 @@ function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText
     if(!off)c.onclick=click;
     return c;
   }
-  function drawSetup(){
-    var box=$("bs-foe"),next=place.ships.indexOf(null);
-    box.innerHTML="";
-    for(var i=0;i<100;i++)(function(i){
-      var at=-1;place.ships.forEach(function(s,n){if(s&&s.indexOf(i)>=0)at=n});
-      box.appendChild(button(i,at>=0?" ship":"",place.busy,function(){
-        if(at>=0)place.ships[at]=null;
-        else if(next>=0){
-          var cells=cellsFor(i,SIZES[next],place.across,place.ships);
-          if(!cells){gameMessage("bs","That ship would overlap another one.",true);return}
-          place.ships[next]=cells;
-        }
-        gameMessage("bs","");drawSetup();
-      }));
-    })(i);
-    $("bs-left").textContent=next<0?"ALL SHIPS PLACED · TAP READY":"PLACE YOUR "+NAMES[next].toUpperCase()+" ("+SIZES[next]+")";
-    $("bs-rot").textContent="Direction: "+(place.across?"across ↔":"down ↕");
-    $("bs-ready").disabled=next>=0||place.busy;
-  }
   function grid(id,g,own){
     var box=$(id),b=g&&g.board;
+    if(id==="bs-foe"){box.className="bs-g";box.dataset.mode="play"}
     var turn=!!g&&!b.setup&&g.status==="playing"&&account.user&&g.turn===keyOf(account.user);
     box.innerHTML="";
     for(var i=0;i<100;i++)(function(i){
@@ -4882,9 +4957,9 @@ function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText
     var setup=!!g&&g.status==="playing"&&g.board.setup,placing=setup&&!g.board.placed;
     gamePlayers("bs",g,mine);
     [].forEach.call($("og-players-bs").querySelectorAll(".sym"),function(s){s.textContent="⚓"});
-    $("bs-tools").hidden=!placing;
+    $("bs-tools").hidden=$("bs-dock").hidden=!placing;
     $("bs-own-wrap").hidden=placing;
-    if(placing){if(!place||place.id!==g.id)place=fresh(g.id);drawSetup()}
+    if(placing){if(!place||place.id!==g.id)place=fresh(g.id);buildSetup()}
     else{
       place=null;grid("bs-foe",g,false);grid("bs-own",g,true);
       $("bs-left").textContent=!g?"ENEMY WATERS":"ENEMY WATERS · "+g.board.afloat+" OF 5 SHIPS AFLOAT";
@@ -4907,17 +4982,39 @@ function GenCopyWiki(code){if(navigator.clipboard&&navigator.clipboard.writeText
   buildGameUI("bs");
   var stage=$("og-root-bs").querySelector(".ttt-stage");
   stage.className="bs";
-  stage.innerHTML='<h4 id="bs-left"></h4><div class="bs-g" id="bs-foe"></div>'
-    +'<div class="og-actions" id="bs-tools" hidden><button type="button" class="ghost" id="bs-rot"></button><button type="button" class="ghost" id="bs-rand">Random</button><button type="button" class="ghost" id="bs-clear">Clear</button><button type="button" class="go" id="bs-ready">Ready</button></div>'
+  stage.innerHTML='<h4 id="bs-left"></h4><div class="bs-dock" id="bs-dock" hidden></div><div class="bs-g" id="bs-foe"></div>'
+    +'<div class="bs og-actions" id="bs-tools" hidden><button type="button" class="ghost" id="bs-rot"></button><button type="button" class="ghost" id="bs-rand">Random</button><button type="button" class="ghost" id="bs-clear">Clear</button><button type="button" class="go" id="bs-ready">Ready</button></div>'
     +'<div class="bs" id="bs-own-wrap"><h4>YOUR FLEET</h4><div class="bs-g own" id="bs-own"></div></div>';
-  $("bs-rot").onclick=function(){place.across=!place.across;drawSetup()};
-  $("bs-rand").onclick=function(){place.ships=randomFleet();drawSetup()};
-  $("bs-clear").onclick=function(){place.ships=fresh().ships;drawSetup()};
+  $("bs-foe").addEventListener("pointerdown",function(e){
+    var el=e.target.closest(".bs-c");
+    if(!place||place.busy||$("bs-foe").dataset.mode!=="setup"||!el)return;
+    e.preventDefault();
+    var c=+el.dataset.i,n=-1,seg=0;
+    place.ships.forEach(function(s,k){if(s){var i=shipCells(s).indexOf(c);if(i>=0){n=k;seg=i}}});
+    if(n>=0)startDrag(n,e,seg,false);else place.tap={cell:c,x:e.clientX,y:e.clientY,id:e.pointerId};
+  });
+  $("bs-dock").addEventListener("pointerdown",function(e){
+    var ch=e.target.closest(".bs-chip");if(!place||place.busy||!ch)return;
+    e.preventDefault();var n=+ch.dataset.n;startDrag(n,e,place.ships[n]?0:Math.floor(SIZES[n]/2),true);
+  });
+  document.addEventListener("pointermove",function(e){
+    var d=place&&place.drag;if(!d||e.pointerId!==d.id)return;
+    if(!d.moved&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>8)d.moved=true;
+    if(d.moved){preview(d,cellAt(e));paintSetup()}
+  });
+  document.addEventListener("pointerup",endPress);
+  document.addEventListener("pointercancel",endPress);
+  $("bs-rot").onclick=function(){
+    var d=place.drag;if(d){d.across=!d.across;preview(d,d.cell)}
+    place.across=!place.across;paintSetup();
+  };
+  $("bs-rand").onclick=function(){place.ships=randomFleet();place.sel=-1;paintSetup()};
+  $("bs-clear").onclick=function(){place.ships=[null,null,null,null,null];place.sel=0;paintSetup()};
   $("bs-ready").onclick=function(){
-    var mineNow=place;mineNow.busy=true;drawSetup();
-    api("/games/place",{method:"POST",body:{id:mineNow.id,ships:mineNow.ships}})
+    var mine=place;mine.busy=true;paintSetup();
+    api("/games/place",{method:"POST",body:{id:mine.id,ships:mine.ships.map(shipCells)}})
       .then(function(){gameMessage("bs","");loadGames()})
-      .catch(function(e){mineNow.busy=false;if(place===mineNow)drawSetup();gameMessage("bs",netMsg(e),true)});
+      .catch(function(e){mine.busy=false;if(place===mine)paintSetup();gameMessage("bs",netMsg(e),true)});
   };
   gameSigs.bs="";drawGame("bs");
 })();
