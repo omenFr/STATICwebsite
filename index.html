@@ -1777,7 +1777,7 @@ header button:focus-visible,#cats button:focus-visible{outline-offset:-3px}
  --tone:grayscale(1) sepia(.96) hue-rotate(calc((var(--hue) - 48)*1deg)) saturate(3);
 }
 :root:is([data-theme=yellow],[data-theme=green],[data-theme=orange]){--cta:linear-gradient(115deg,hsl(var(--hue),92%,31%),hsl(calc(var(--hue) - 9),92%,21%))}
-:root[data-theme=white]{--tone:grayscale(1) brightness(1.13);--glow:#ffffff27;--cta:linear-gradient(125deg,#656575,#393946)}
+:root[data-theme=white]:not([data-theme=galaxy]){--tone:grayscale(1) brightness(1.18);--glow:#ffffff27;--cta:linear-gradient(125deg,#fcfcfc,#cbcbcb);--acc:#fff;--acc2:#ddd;--mute:#c4c4c4;--edge:#ffffff48}
 :root[data-theme]:not([data-theme=galaxy]) :is(.panorama,.nebula,.planet,#distant-view,#planet-view){filter:var(--tone)}
 :root:not([data-theme=galaxy]) .space{background:radial-gradient(ellipse at 75% 30%,var(--glow),transparent 59%),var(--bg)}
 :root:not([data-theme=galaxy]) .scenery:after{background:linear-gradient(90deg,var(--bg),transparent 65%),linear-gradient(0deg,var(--bg),transparent 32%)}
@@ -2112,6 +2112,31 @@ header #acct-menu{width:min(91vw,398px);padding:16px;scrollbar-width:thin}
  #am-lists .friendCard{padding:11px 9px;column-gap:8px}
 }
 
+
+:root[data-theme=white] :is(#stars,.theme-art[data-color=white],.meteor,.nebula){filter:grayscale(1)}
+.theme-art[data-color=white]>i{filter:grayscale(1) brightness(1.1)}
+:root[data-theme=white]:not([data-fxlegend=celestial]) :is(.go,.actions .launch,.seg button[aria-pressed=true],.ghost[aria-pressed=true],.subnav button[aria-selected=true]){background:var(--cta);color:#141414;text-shadow:none}
+:root[data-theme=white] #pilot{background:linear-gradient(135deg,#242424,#101010);border-color:#ffffff45}
+:root[data-theme=white] #pilot :is(.note,.fieldTitle,.activitySetting,small){color:#ddd}
+:root[data-theme=white] #pilot progress{accent-color:white}
+#pilot{--inset:22px;padding:var(--inset)}
+#pilot #dismissPilot{float:none;position:absolute;top:calc(var(--inset) + 14px);right:calc(var(--inset) + 12px);height:36px;margin:0;padding:0 12px;border-radius:10px;font-size:13px}
+#pilot .pilotHero{padding:10px 91px 10px 13px;gap:14px;min-height:64px;background:#ffffff08;border:1px solid #ffffff19}
+#pilot .pilotHero .av{width:38px;height:38px;flex:0 0 38px}
+#pilot .pilotHero strong{font:700 18px/1.3 Space;min-width:0}
+#pilot .pilotHero small{font:500 13px Inter;margin-left:5px;color:#d4d3e6;display:inline-block}
+#pilot .activitySetting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;margin:0 0 13px;border-block:1px solid #ffffff1f;font:600 14px/1.4 Inter;color:#f1eeff}
+#pilot .activitySetting input[type=checkbox]{order:1;appearance:none;display:block;position:relative;flex:0 0 42px;width:42px;min-width:42px;height:24px;min-height:0;padding:0;margin:0;border:1px solid #ffffff40;border-radius:99px;background:#ffffff1a;cursor:pointer}
+#pilot .activitySetting input:before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;background:white;border-radius:50%;transition:transform .18s}
+#pilot .activitySetting input:checked{background:var(--acc)}
+#pilot .activitySetting input:checked:before{transform:translateX(18px);background:#151428}
+#pilot .fieldTitle{display:block;font:600 13px Inter;color:#e3defc;margin:12px 0 6px}
+#pilot :is(#pilotBio,#pilotBadgeChoice){width:100%;height:42px;padding:0 12px;border-radius:10px;font:400 14px Inter;color:white;background:#08091377;border:1px solid #ffffff38}
+#pilot option{background:#161725;color:white}
+#pilot .profileActions{display:flex;gap:10px;margin:16px 0 0;padding-bottom:20px;border-bottom:1px solid #ffffff26}
+#pilot .profileActions button{margin:0;flex:auto;justify-content:center;min-height:40px}
+@media(max-width:520px){#pilot{--inset:14px}#pilot .pilotHero{padding-right:79px}#pilot .pilotHero small{display:block;margin-left:0}}
+@media(forced-colors:active){#pilot .activitySetting input[type=checkbox]{appearance:auto}#pilot .activitySetting input:before{display:none}}
 
 </style>
 <style>
@@ -5987,10 +6012,7 @@ function node(parent,tag,text,cls){
 }
 function hubPost(route,body){return api("/hub/"+route,{method:"POST",body:body||{}})}
 function friendStatus(f){
- if(f.watching)return "Watching YouTube";
- if(!f.activity)return f.online?"Online":"Offline";
- const game=f.activity;
- return (TOOLS[game]?.label||"Online")+(game==="blocks"?" · "+f.score+" pts":game==="mines"?" · "+f.score+" open":"")+" · "+Math.max(0,Math.floor((Date.now()-f.since)/60000))+"m";
+ return TOOLS[f.activity]?.label||(f.online?"Online":"Offline");
 }
 for(const game of ["blocks","mines"]){
  const btn=mkBtn("Share board","ghost shareBoard",()=>{
@@ -6011,8 +6033,8 @@ async function publishActivity(){
  activityBusy=true;
  const token=account.token,game=document.hidden||(!activityAllowed()&&!sharing)?"":document.body.dataset.tab;
  const data={game};
- if(game==="blocks"){data.score=bb.score;if(sharing)data.board=bb.cells.join("")}
- if(game==="mines"){data.score=M.opened;if(sharing){data.width=M.w;data.board=M.els.map(e=>e.textContent==="✹"?"X":e.textContent==="⚑"?"F":e.textContent==="✗"?"F":e.classList.contains("open")?e.textContent||"0":".").join("")}}
+ if(sharing&&game==="blocks"){data.score=bb.score;data.board=bb.cells.join("")}
+ if(sharing&&game==="mines"){data.score=M.opened;data.width=M.w;data.board=M.els.map(e=>e.textContent==="✹"?"X":e.textContent==="⚑"?"F":e.textContent==="✗"?"F":e.classList.contains("open")?e.textContent||"0":".").join("")}
  try{await hubPost("activity",data)}catch(e){if(sharing&&token===account.token){sharing=false;shareLabel();$(game==="blocks"?"block-status":"mine-status").textContent="Sharing stopped. "+netMsg(e)}}
  finally{activityBusy=false;if(activityAgain){activityAgain=false;publishActivity()}}
 }
@@ -6025,7 +6047,7 @@ function openPilot(friend){
  closeAcctMenu();const u=friend||account.user;if(!u)return;
  const ticket=++visit;panel.replaceChildren();if(!pilot.open)pilot.showModal();pilot.scrollTop=0;
  const hero=node(panel,"div","","pilotHero");hero.dataset.banner=u.shop?.banner||u.banner||"";
- makeAvatar(u,node(hero,"span"));const title=node(hero,"strong",u.name+"#"+u.tag);title.dataset.ink=u.shop?.ink||u.ink||"";
+ makeAvatar(u,node(hero,"span"));const title=node(hero,"strong",u.name);node(title,"small","#"+u.tag);title.dataset.ink=u.shop?.ink||u.ink||"";
  if(u.badge)node(panel,"p","✦ "+u.badge,"pilotBadge");
  if(friend){
    node(panel,"p",friend.bio||"");node(panel,"p",friendStatus(friend),"note");
@@ -6052,17 +6074,17 @@ function openPilot(friend){
    acceptProfile(d.user);status.textContent="Your bio and badge appear on your card in the friends list.";
    const privacy=node(panel,"label","","activitySetting");
    const check=node(privacy,"input");check.type="checkbox";check.checked=activityAllowed();
-   node(privacy,"span","Show friends my activity, time and score on this device");
+   node(privacy,"span","Show friends my current tab");
    check.onchange=()=>{store.set("activity-"+keyOf(u),check.checked?"1":"0");sharing=false;publishActivity()};
-   const bio=node(panel,"input");bio.maxLength=90;bio.placeholder="Write a short bio";bio.value=d.user.bio||"";bio.setAttribute("aria-label","Profile bio");
-   const select=node(panel,"select");select.setAttribute("aria-label","Achievement badge");select.add(new Option("No badge",""));
+   const bioLabel=node(panel,"label","Bio","fieldTitle");bioLabel.htmlFor="pilotBio";const bio=node(panel,"input");bio.id="pilotBio";bio.maxLength=90;bio.placeholder="Write a short bio";bio.value=d.user.bio||"";bio.setAttribute("aria-label","Profile bio");
+   const badgeLabel=node(panel,"label","Achievement badge","fieldTitle");badgeLabel.htmlFor="pilotBadgeChoice";const select=node(panel,"select");select.id="pilotBadgeChoice";select.setAttribute("aria-label","Achievement badge");select.add(new Option("No badge",""));
    d.badges.forEach(([name,n,t])=>{if(n>=t)select.add(new Option(name,name))});select.value=d.user.badge||"";
    const save=mkBtn("Save profile","go",async()=>{
      save.disabled=true;
      try{const r=await hubPost("profile",{bio:bio.value,badge:select.value});if(acceptProfile(r.user)){drawAccount();if(ticket===visit){openPilot();node($("pilotBody"),"p","Profile saved","pilotBadge")}}}
      catch(e){status.textContent=netMsg(e)}finally{save.disabled=false}
    });
-   panel.append(save,mkBtn("Customize in shop","ghost",()=>{pilot.close();show("shop");document.querySelector('[data-slot=profile]').click()}));
+   node(panel,"div","","profileActions").append(save,mkBtn("Customize in shop","ghost",()=>{pilot.close();show("shop");document.querySelector('[data-slot=profile]').click()}));
    node(panel,"h3","Daily challenges");node(panel,"p","Resets at 00:00 UTC · Only game rewards count.","note");
    function progress(name,n,t){
      const row=node(panel,"div","","mission");node(row,"strong",name);node(row,"small",Math.min(n,t)+" / "+t);
