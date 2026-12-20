@@ -1987,7 +1987,7 @@ body[data-tab=blocks]:has(#blocks.focused) .space{visibility:hidden}
 .mission progress{width:100%;height:7px;accent-color:#b197ff}
 .mission small{justify-self:end;color:#ddd5ff}
 .pilotBadge{color:#ffdc81}
-.pilotLink{display:block;color:#a8e7ff;padding:3px 0;font:600 12px Inter;background:none;border:0;text-decoration:underline}
+
 .pilotBtn{width:100%;margin:8px 0}
 .fr-row .fn .fs{white-space:normal;line-height:1.35;letter-spacing:0}
 .watchGrid{display:grid;gap:2px;background:#07071a;padding:6px;border-radius:12px}
@@ -2079,6 +2079,39 @@ body[data-tab=blocks]:has(#blocks.focused) .space{visibility:hidden}
  .storeCards[data-count="1"] .product-caption,.storeCards:has(.ink-art) .product-caption{flex-direction:row;align-items:center}
  .storeCards .productCopy{padding:12px}
 }
+
+header #acct-menu{width:min(91vw,398px);padding:16px;scrollbar-width:thin}
+#am-lists{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:10px}
+#am-lists .fr-sec{margin:10px 0 2px;font:700 14px/1.35 Inter;letter-spacing:0;color:#e3defa}
+#am-lists .fr-row{border:1px solid #c9c0ff26;border-radius:16px;background:linear-gradient(112deg,#ffffff08,transparent),#090b21b8;box-shadow:0 3px 8px #0002;padding:13px 12px;gap:8px;flex-wrap:wrap}
+#am-lists .friendCard{display:grid;grid-template-columns:42px minmax(0,1fr) 28px;gap:10px 11px;text-align:left;isolation:isolate;position:relative}
+#am-lists .friendCard:hover{border-color:#c3b4ff61}
+.friendCard[data-banner=nebulaBand]:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,#10082742,#060b20a8);z-index:-1}
+#am-lists .friendCard .avwrap{grid-area:1/1;justify-self:center;width:36px;height:36px}
+#am-lists .friendCard .av{width:36px;height:36px;flex:0 0 36px;font-size:15px}
+#am-lists .pdot{background:#8890a8;border:2px solid #11132e;z-index:2}
+#am-lists .pdot.on{background:#50efad;box-shadow:0 0 8px #50efad88}
+#am-lists .friendCard .fn{grid-area:1/2;gap:4px;align-items:flex-start}
+#am-lists .friendCard .name-line{width:100%;gap:5px;line-height:1.3}
+#am-lists .friendCard .name-line b{font:700 15px/1.3 Inter;letter-spacing:-.02em;color:#faf9ff}
+#am-lists .friendCard .ft{font:500 12px/1.35 Inter;color:#bbbcd6}
+#am-lists .friendCard .level-mini{font:700 10px/1.4 Inter;letter-spacing:0;border:1px solid #c5b0ff38;box-shadow:none;background:#ae90ff1c;color:#dacaff;border-radius:6px;padding:1px 5px;text-shadow:none}
+#am-lists .friendCard .fs{font:500 12px/1.45 Inter;color:#adb1cc;letter-spacing:0;text-shadow:none;overflow-wrap:anywhere}
+#am-lists .friendCard .fs.on{color:#74ecc1}
+#am-lists .friendCard .fs.watch{color:#d8baff}
+#am-lists .fr-x{grid-area:1/3;display:grid;place-items:center;padding:0;color:#a6a8c3;background:#ffffff06;font-size:12px}
+#am-lists .fr-x:hover{color:#ffb5c2;border-color:#ff9caf55;background:#eb507921}
+.friendAbout,.friendActions{grid-column:1/-1}
+.friendAbout{border-top:1px solid #ffffff1a;padding-top:9px;display:grid;gap:6px}
+.friendAbout p{font:400 13px/1.5 Inter;color:#e0e0f3;overflow-wrap:anywhere;margin:0}
+.friendBadge{font:600 12px Inter;color:#ffe29e}
+.friendActions{display:flex;gap:8px;flex-wrap:wrap}
+.friendActions button{flex:auto;justify-content:center;font-size:13px}
+@media(max-width:480px){
+ header #acct-menu{padding:11px}
+ #am-lists .friendCard{padding:11px 9px;column-gap:8px}
+}
+
 
 </style>
 <style>
@@ -5032,14 +5065,24 @@ function drawFriends(){
   sec("Friends · "+(fr.length?on+" online":"none yet"));
   if(!fr.length&&social.loaded){var p=document.createElement("p");p.className="note";p.textContent="Add a friend by name#tag above. They show up here once they accept.";box.appendChild(p)}
   fr.forEach(function(f){
-    var r=frRow(f,f.online,f.watching?"WATCHING YOUTUBE":f.online?"ONLINE":"OFFLINE",f.watching?"watch":f.online?"on":"");
-    r.querySelector("b").dataset.ink=f.ink||"";
-    const friendName=r.querySelector(".fn");
-    friendName.querySelector(".fs").textContent=friendStatus(f);
-    friendName.appendChild(mkBtn(f.live?"● Watch live":"View profile","pilotLink",()=>openPilot(f)));
-    if(f.watching)r.appendChild(mkBtn("Join","go sm",function(){joinParty(f)}));
+    const r=frRow(f,!!f.online,friendStatus(f),f.watching?"watch":f.online?"on":"");
+    r.classList.add("friendCard");
+    r.dataset.banner=f.banner||"";
+    const name=r.querySelector(".name-line"),tag=r.querySelector(".ft");
+    name.querySelector("b").dataset.ink=f.ink||"";
+    name.insertBefore(tag,name.lastChild);
+    if(f.badge||f.bio){
+      const about=node(r,"div","","friendAbout");
+      if(f.badge)node(about,"span","✦ "+f.badge,"friendBadge");
+      if(f.bio)node(about,"p",f.bio);
+    }
+    if(f.live||f.watching){
+      const actions=node(r,"div","","friendActions");
+      if(f.live)actions.append(mkBtn("● Watch live","go sm",()=>openPilot(f)));
+      if(f.watching)actions.append(mkBtn("Join party","ghost sm",()=>joinParty(f)));
+    }
     var x=mkBtn("✕","fr-x",function(){if(window.confirm("Remove "+f.name+"#"+f.tag+" from your friends?"))friendAction("/friends/remove",f,f.name+"#"+f.tag+" was removed.")});
-    x.setAttribute("aria-label","Remove "+f.name+"#"+f.tag);r.appendChild(x);box.appendChild(r);
+    x.title="Remove friend";x.setAttribute("aria-label","Remove "+f.name+"#"+f.tag);r.appendChild(x);box.appendChild(r);
   });
   if(social.outgoing.length){
     sec("Sent · "+social.outgoing.length);
@@ -5796,7 +5839,7 @@ var explanations={
  cyan:"Makes your username ice blue on your profile and in friends’ lists.",
  rose:"Makes your username rose pink on your profile and in friends’ lists.",
  gold:"Makes your username golden on your profile and in friends’ lists.",
- nebulaBand:"Adds a moving violet and teal banner behind your avatar and name. Friends see it when they open your profile.",
+ nebulaBand:"Adds a moving violet and teal banner behind your avatar and name. Friends see it on your card in their friends list.",
  ion:"A pulsing blue and violet outline around your avatar, visible to friends.",
  cometTrail:"Your mouse leaves a short trail of glowing dots as you move across the hub. Desktop only.",
  burst:"A burst of light fills your screen when you win Minesweeper, Connect Four, Tic Tac Toe or chess.",
@@ -6006,7 +6049,7 @@ function openPilot(friend){
  const status=node(panel,"p","Loading challenges…","note");
  hubPost("goals").then(d=>{
    if(ticket!==visit)return;
-   acceptProfile(d.user);status.textContent="Your bio and selected badge are visible to friends.";
+   acceptProfile(d.user);status.textContent="Your bio and badge appear on your card in the friends list.";
    const privacy=node(panel,"label","","activitySetting");
    const check=node(privacy,"input");check.type="checkbox";check.checked=activityAllowed();
    node(privacy,"span","Show friends my activity, time and score on this device");
