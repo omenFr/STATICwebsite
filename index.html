@@ -4322,15 +4322,32 @@ function makeLevelBadge(user){
   return ring;
 }
 function makeMiniLevel(user){var p=document.createElement("span");p.className="level-mini";p.textContent="LV "+Math.max(1,Number(user&&user.level)||1);p.title="Level "+p.textContent.slice(3);return p;}
+var lastHubInput=Date.now(),pauseReadsUntil=0,readFailures=0,quotaNotice="",lastFullSocial=0;
+function hubIdle(){return Date.now()-lastHubInput>180000}
+function resumeHub(){
+ const woke=hubIdle();lastHubInput=Date.now();
+ if(woke&&account.token&&!document.hidden&&Date.now()>=pauseReadsUntil){ping();loadSocial();loadGames();publishActivity();chatSync()}
+}
+for(const type of ["pointerdown","keydown","wheel","touchstart"])window.addEventListener(type,resumeHub,{passive:true});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeHub()});
 function api(path,opts){
   opts=opts||{};
+  const background=["/me","/ping","/games/state","/social","/social?brief=1","/hub/activity"].includes(path)||path==="/chat"&&["sync","connect","typing","history"].includes(opts.body?.action)||path==="/relay"&&["list","poll"].includes(opts.body?.action);
+  if(background&&Date.now()<pauseReadsUntil)return Promise.reject(Object.assign(Error(quotaNotice||"Service temporarily unavailable. Retrying shortly."),{status:503}));
   var h={};
   if(opts.body)h["Content-Type"]="application/json";
   if(account.token)h.Authorization="Bearer "+account.token;
   return fetch(AUTH_API+path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined,keepalive:!!opts.keepalive,signal:opts.signal})
     .then(function(r){
       return r.json().catch(function(){return {}}).then(function(d){
-        if(!r.ok){var e=new Error(d.error||"Something went wrong ("+r.status+")");e.status=r.status;throw e}
+        if(!r.ok){
+          if(d.code==="KV_LIMIT"){
+            quotaNotice=d.error;pauseReadsUntil=Date.now()+Math.min(300000,86400000-Date.now()%86400000);
+          }else if(background&&r.status>=500){
+            pauseReadsUntil=Math.max(pauseReadsUntil,Date.now()+Math.min(60000,2000*2**Math.min(5,readFailures++)));
+          }
+          var e=new Error(d.error||"Something went wrong ("+r.status+")");e.status=r.status;throw e}
+        if(background&&Date.now()>=pauseReadsUntil){readFailures=0;quotaNotice=""}
         return d;
       });
     });
@@ -4567,8 +4584,15 @@ function startPresence(){
   if(k===presenceKey&&pingTimer)return;
   clearInterval(pingTimer);clearInterval(socialTimer);presenceKey=k;
   ping();loadSocial();loadGames();
-  pingTimer=setInterval(ping,120000);
-  socialTimer=setInterval(function(){if(!document.hidden){loadSocial();loadGames();refreshAccountProgress()}},15000);
+  pingTimer=setInterval(()=>{if(!document.hidden&&!hubIdle())ping()},120000);
+  let ticks=0;
+  socialTimer=setInterval(function(){
+    if(document.hidden||hubIdle()||Date.now()<pauseReadsUntil)return;
+    ticks++;
+    if(ticks%2===0||openedChat()||$("acct-menu").classList.contains("open"))loadSocial();
+    if(gameState.game?.status!=="playing"||!Object.values(GAME_DEFS).some(g=>!$(g.tab)?.hidden))loadGames();
+    if(ticks%20===0)refreshAccountProgress();
+  },20000);
 }
 function stopPresence(){clearInterval(pingTimer);clearInterval(socialTimer);pingTimer=socialTimer=null;presenceKey=""}
 function onAccountChange(){
@@ -4585,9 +4609,20 @@ window.addEventListener("pagehide",function(){wikiStopPoll();
 });
 function loadSocial(){
   if(!account.token)return;
-  const sessionToken=account.token;api("/social").then(function(d){
+  const sessionToken=account.token,brief=social.loaded&&Date.now()-lastFullSocial<300000;
+  if(social.loading)return;
+  const snapshot=social;snapshot.loading=true;
+  api(brief?"/social?brief=1":"/social").finally(()=>snapshot.loading=false).then(function(d){
     if(account.token!==sessionToken)return;
-    const lastFriends=social.friends.map(keyOf).sort().join();social.friends=d.friends||[];social.incoming=d.incoming||[];social.outgoing=d.outgoing||[];social.loaded=true;
+    const lastFriends=social.friends.map(keyOf).sort().join();
+    if(d.brief){
+      const known=new Map(social.friends.map(f=>[keyOf(f),f]));
+      for(const f of d.friends||[]){
+        const old=known.get(keyOf(f));
+        if(!old){lastFullSocial=0;continue}
+        for(const k of ["avatar","level","xp","xpNext","xpTotal"])f[k]=old[k];
+      }
+    }else lastFullSocial=Date.now();social.friends=d.friends||[];social.incoming=d.incoming||[];social.outgoing=d.outgoing||[];social.loaded=true;
     if(osReady&&chatSession?.token){
       if(lastFriends!==social.friends.map(keyOf).sort().join())chatSync(true);else if(d.chatVersion!=null&&chatSession.version!==d.chatVersion)chatSync();
       if(openedChat()){chatRooms();threadHead()}
@@ -5638,7 +5673,7 @@ Object.keys(GAME_DEFS).forEach(buildGameUI);
 setInterval(function(){
   if(!account.user||document.hidden)return;
   var open=Object.keys(GAME_DEFS).some(function(t){var sec=$(GAME_DEFS[t].tab);return sec&&!sec.hidden});
-  if(open)loadGames();
+  if(open&&(gameState.game?.status==="playing"||gameState.sent.length&&!hubIdle()))loadGames();
 },2500);
 setInterval(gameTick,250);
 document.addEventListener("click",function(e){
@@ -5763,7 +5798,7 @@ function wikiLoadFriendRooms(){
   }).catch(function(){if(box)box.textContent="Could not load your friends' rooms. Try refreshing."});
 }
 function wikiRefresh(){
-  if(!wikiCode)return;
+  if(!wikiCode||document.hidden||hubIdle())return;
   wikiApi("state?code="+encodeURIComponent(wikiCode)).then(function(d){
     var old=wikiRoom&&wikiRoom.status;wikiRoom=d.room;
     if(old!==wikiRoom.status||!$("wr-room"))wikiRenderRoom();else wikiDrawRoom();
@@ -6453,7 +6488,7 @@ async function publishActivity(){
  finally{activityBusy=false;if(activityAgain){activityAgain=false;publishActivity()}}
 }
 setInterval(()=>{if(!document.hidden&&sharing)publishActivity()},2500);
-setInterval(()=>{if(!document.hidden&&!sharing&&activityAllowed())publishActivity()},25000);
+setInterval(()=>{if(!document.hidden&&!sharing&&!hubIdle()&&activityAllowed())publishActivity()},25000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)sharing=false;publishActivity()});
 $("dismissPilot").onclick=()=>pilot.close();
 pilot.onclose=()=>{visit++;panel.replaceChildren()};
@@ -6731,7 +6766,10 @@ async function wbRequest(action,extra={}){
  }finally{
    if(seq===wbVersion){
      wbPending=false;
-     if(!$("wordbomb").hidden)wbTimer=setTimeout(()=>{if(!document.hidden)wbRequest(wbRoom?"poll":"list")},wbRoom?.phase==="live"?1100:wbRoom?2400:10000)
+     if(!$("wordbomb").hidden){
+       const check=()=>{if(document.hidden)return;if(hubIdle()||Date.now()<pauseReadsUntil){wbTimer=setTimeout(check,5000);return}wbRequest(wbRoom?"poll":"list")};
+       wbTimer=setTimeout(check,wbRoom?.phase==="live"?1100:wbRoom?3500:25000)
+     }
    }
  }
 }
@@ -7036,7 +7074,7 @@ $("chatQuiet").onclick=()=>{
 };
 function chatConnection(){
  const s=chatSession;
- $("chatConnection").textContent=!s.token?"Sign in to chat":s.error?"Reconnecting…":s.socket?.readyState===1?"Live":s.loaded?"Auto-refresh":"Connecting…";
+ $("chatConnection").textContent=!s.token?"Sign in to chat":s.error?(quotaNotice?"KV limit reached":"Reconnecting…"):s.socket?.readyState===1?"Live":s.loaded?"Auto-refresh":"Connecting…";
  $("chatConnection").classList.toggle("live",s.socket?.readyState===1)
 }
 function messageNote(text,err=false){
@@ -7179,7 +7217,7 @@ function readThread(){
 }
 feedChat.onscroll=readThread;
 window.addEventListener("focus",()=>{chatSync();readThread()});
-setInterval(()=>{if(!document.hidden&&openedChat()&&chatSession?.token&&(chatSession.socket?.readyState!==1||chatSession.failedHistory||chatSession.error))chatSync()},5200);
+setInterval(()=>{if(!document.hidden&&!hubIdle()&&openedChat()&&chatSession?.token&&(chatSession.socket?.readyState!==1||chatSession.failedHistory||chatSession.error))chatSync()},5200);
 function chatStatus(){
  const r=chatRoom();if(!r?.active)return;
  const names=r.members.filter(m=>m.user!==chatSession.me&&m.typing>0).map(m=>m.label.split("#")[0]);
